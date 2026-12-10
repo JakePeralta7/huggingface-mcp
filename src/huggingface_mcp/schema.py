@@ -122,3 +122,99 @@ SpaceSort = Annotated[
     Literal["created_at", "last_modified", "likes", "trending_score"],
     Field(description="Sort order for Space results."),
 ]
+
+RepoPath = Annotated[
+    str,
+    Field(
+        description=(
+            "Optional path inside the repository to list, relative to its "
+            "root and without a leading slash (defaults to the root)."
+        ),
+        min_length=1,
+        max_length=1024,
+    ),
+]
+
+Recursive = Annotated[
+    bool,
+    Field(description="List files recursively in all subfolders."),
+]
+
+IncludePullRequests = Annotated[
+    bool,
+    Field(description="Include pull request refs alongside branches and tags."),
+]
+
+Username = Annotated[
+    str,
+    Field(
+        description="Hub username.",
+        min_length=1,
+        max_length=128,
+    ),
+]
+
+Organization = Annotated[
+    str,
+    Field(
+        description="Hub organization name.",
+        min_length=1,
+        max_length=128,
+    ),
+]
+
+OwnerFilter = Annotated[
+    str | None,
+    Field(
+        description="Restrict results to collections owned by this user or organization.",
+        min_length=1,
+        max_length=128,
+    ),
+]
+
+CollectionSlug = Annotated[
+    str,
+    Field(
+        description="Collection slug as `owner/slug`.",
+        min_length=3,
+        max_length=256,
+    ),
+]
+
+CollectionItemFilter = Annotated[
+    str | None,
+    Field(
+        description=(
+            "Restrict results to collections containing this item (for "
+            "example `model:owner/repo`)."
+        ),
+        min_length=1,
+        max_length=512,
+    ),
+]
+
+ViewerConfig = Annotated[
+    str,
+    Field(
+        description="Dataset viewer configuration name.",
+        min_length=1,
+        max_length=256,
+    ),
+]
+
+ViewerSplit = Annotated[
+    str,
+    Field(
+        description="Dataset viewer split name.",
+        min_length=1,
+        max_length=256,
+    ),
+]
+
+RowLength = Annotated[
+    int,
+    Field(
+        description="Maximum rows to return. Clamped to 100 and to HF_MAX_ITEMS.",
+        ge=1,
+    ),
+]

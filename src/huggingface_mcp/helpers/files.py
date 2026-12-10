@@ -1,0 +1,76 @@
+"""File tools: read capped text content from a repository file."""
+
+from __future__ import annotations
+
+from huggingface_mcp import client, runtime
+from huggingface_mcp.results import FileContentResult
+from huggingface_mcp.schema import FilePath, MaxBytes, RepoId, RepoType, Revision
+
+_PREFIX_BY_TYPE = {"model": "", "dataset": "datasets/", "space": "spaces/"}
+
+
+@runtime.hf_errors
+def do_read_repo_file(
+    repo_id: str,
+    path: str,
+    repo_type: str = "model",
+    revision: str | None = None,
+    max_bytes: int | None = None,
+) -> FileContentResult:
+    """Read at most the configured cap of bytes from one repository file."""
+    handle = runtime.get_client()
+    repo_id = client.validate_repo_id(repo_id)
+    repo_type = client.validate_repo_type(repo_type)
+    revision = client.validate_revision(revision)
+    validated_path = client.validate_path(path)
+    if validated_path is None:
+        raise ValueError("path: must not be empty")
+    cap = client.validate_max_bytes(max_bytes, handle.settings.max_file_bytes)
+    infos = client.get_paths_info(
+        handle, repo_id, validated_path, revision=revision, repo_type=repo_type
+    )
+    if isinstance(infos, (list, tuple)):
+        info = infos[0] if infos else None
+    else:
+        info = infos
+    size_value = getattr(info, "size", None) if info is not None else None
+    size = (
+        size_value
+        if isinstance(size_value, int) and not isinstance(size_value, bool)
+        else None
+    )
+    uri = f"hf://{_PREFIX_BY_TYPE[repo_type]}{repo_id}/{validated_path}"
+    open_kwargs = {"revision": revision} if revision is not None else {}
+    with handle.fs.open(uri, "rb", **open_kwargs) as stream:
+        raw = stream.read(cap + 1)
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8")
+    truncated = len(raw) > cap
+    trimmed = raw[:cap]
+    is_binary = b"\x00" in trimmed
+    if size is None and not truncated:
+        size = len(raw)
+    return {
+        "repo_id": repo_id,
+        "repo_type": repo_type,
+        "revision": revision,
+        "path": validated_path,
+        "size": size,
+        "returned_bytes": len(trimmed),
+        "truncated": truncated,
+        "is_binary": is_binary,
+        "text": "" if is_binary else trimmed.decode("utf-8", errors="replace"),
+        "request_id": runtime.get_correlation_id() or "",
+    }
+
+
+@runtime.mcp.tool(annotations=runtime.READ_ONLY)
+def read_repo_file(
+    repo_id: RepoId,
+    path: FilePath,
+    repo_type: RepoType = "model",
+    revision: Revision | None = None,
+    max_bytes: MaxBytes = None,
+) -> FileContentResult:
+    """Read capped text content from a file in a Hugging Face repository."""
+    return do_read_repo_file(repo_id, path, repo_type, revision, max_bytes)
