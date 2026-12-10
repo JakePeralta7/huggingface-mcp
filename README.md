@@ -175,7 +175,7 @@ and long literals are removed).
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/<owner>/huggingface-mcp.git",
+        "git+https://github.com/JakePeralta7/huggingface-mcp.git",
         "huggingface-mcp"
       ],
       "env": {
@@ -186,8 +186,7 @@ and long literals are removed).
 }
 ```
 
-Omit `HF_TOKEN` for anonymous access to public repositories. Replace
-`<owner>` with the GitHub owner of this repository.
+Omit `HF_TOKEN` for anonymous access to public repositories.
 
 Docker:
 
@@ -197,7 +196,7 @@ Docker:
     "huggingface": {
       "command": "docker",
       "args": ["run", "--rm", "-i",
-               "-e", "HF_TOKEN", "ghcr.io/<owner>/huggingface-mcp:latest"]
+               "-e", "HF_TOKEN", "ghcr.io/jakeperalta7/huggingface-mcp:latest"]
     }
   }
 }
