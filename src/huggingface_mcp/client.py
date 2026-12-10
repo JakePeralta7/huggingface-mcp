@@ -474,6 +474,30 @@ def get_space_info(
     return handle.api.space_info(repo_id, **_revision_kwargs(revision))
 
 
+def canonical_repo_id(
+    handle: ClientHandle, repo_id: str, repo_type: str = "model"
+) -> str:
+    """Resolve an ownerless ``repo_id`` to its canonical ``owner/name`` form.
+
+    Ownerful IDs return unchanged without an API call. When the typed info
+    call yields no usable ``id``, the supplied ID is returned unchanged.
+    """
+    if "/" in repo_id:
+        return repo_id
+    if repo_type == "dataset":
+        info = get_dataset_info(handle, repo_id)
+    elif repo_type == "space":
+        info = get_space_info(handle, repo_id)
+    elif repo_type == "model":
+        info = get_model_info(handle, repo_id)
+    else:
+        return repo_id
+    canonical = _field(info, "id")
+    if isinstance(canonical, str) and canonical:
+        return canonical
+    return repo_id
+
+
 # ---------------------------------------------------------------------------
 # Repository, file, user and collection mapping
 # ---------------------------------------------------------------------------

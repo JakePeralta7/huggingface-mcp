@@ -108,10 +108,11 @@ single `execute_sql` tool.
 - `huggingface_hub` is imported only in `client.py`. `runtime.py` classifies
   failures by exception class name and HTTP status without importing the
   driver: `GatedRepoError` -> `GATED`; `RepositoryNotFoundError`,
-  `EntryNotFoundError`, `RevisionNotFoundError`, `RemoteEntryNotFoundError`
-  -> `NOT_FOUND`; `DisabledRepoError` -> `FORBIDDEN`; `LocalTokenNotFoundError`
-  -> `UNAUTHORIZED`; `EgressLimitError` -> `RATE_LIMITED`; HTTP 400/401/403/404/
-  429 -> `INVALID_INPUT`/`UNAUTHORIZED`/`FORBIDDEN`/`NOT_FOUND`/`RATE_LIMITED`;
+  `FileNotFoundError`, `EntryNotFoundError`, `RevisionNotFoundError`,
+  `RemoteEntryNotFoundError` -> `NOT_FOUND`; `DisabledRepoError` -> `FORBIDDEN`;
+  `LocalTokenNotFoundError` -> `UNAUTHORIZED`; `EgressLimitError` ->
+  `RATE_LIMITED`; HTTP 400/401/403/404/429 ->
+  `INVALID_INPUT`/`UNAUTHORIZED`/`FORBIDDEN`/`NOT_FOUND`/`RATE_LIMITED`;
   everything else (including 5xx and `OfflineModeIsEnabled`) -> `HUB_ERROR`;
   a missing client -> `CONFIG_ERROR`.
 - `create_client` builds `HfApi` and `HfFileSystem` with
@@ -145,9 +146,14 @@ single `execute_sql` tool.
 - File reads: `get_paths_info` resolves size/type first, then the file is
   streamed through `HfFileSystem` at an internally built
   `hf://[datasets/|spaces/]<repo_id>/...` URI and read capped at
-  `HF_MAX_FILE_BYTES` (`max_bytes` clamped to it). Binary content (NUL byte) is
-  returned as `is_binary=true` with empty `text`; text is decoded UTF-8 with
-  replacement.
+  `HF_MAX_FILE_BYTES` (`max_bytes` clamped to it). An ownerless `repo_id`
+  (no `/`) is first canonicalized via the typed info call
+  (`client.canonical_repo_id`) because `HfFileSystem` would otherwise absorb
+  the first path segment into the repo ID; ownerful IDs skip the extra call,
+  an info result without a usable `id` falls back to the supplied ID, and
+  the result envelope still echoes the caller-supplied `repo_id`. Binary
+  content (NUL byte) is returned as `is_binary=true` with empty `text`;
+  text is decoded UTF-8 with replacement.
 - Identity: `whoami` without a configured token returns
   `authenticated=false` without calling the Hub; with a token it calls
   `api.whoami(cache=True)` (the endpoint is rate-limited) and strips the

@@ -81,6 +81,7 @@ _QUOTED = re.compile(r"'([^'\\]|\\.)*'|\"([^\"\\]|\\.)*\"")
 _CODE_BY_CLASS: dict[str, str] = {
     "GatedRepoError": "GATED",
     "RepositoryNotFoundError": "NOT_FOUND",
+    "FileNotFoundError": "NOT_FOUND",
     "EntryNotFoundError": "NOT_FOUND",
     "RevisionNotFoundError": "NOT_FOUND",
     "RemoteEntryNotFoundError": "NOT_FOUND",

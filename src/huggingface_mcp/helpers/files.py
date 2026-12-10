@@ -39,7 +39,8 @@ def do_read_repo_file(
         if isinstance(size_value, int) and not isinstance(size_value, bool)
         else None
     )
-    uri = f"hf://{_PREFIX_BY_TYPE[repo_type]}{repo_id}/{validated_path}"
+    fs_repo_id = client.canonical_repo_id(handle, repo_id, repo_type)
+    uri = f"hf://{_PREFIX_BY_TYPE[repo_type]}{fs_repo_id}/{validated_path}"
     open_kwargs = {"revision": revision} if revision is not None else {}
     with handle.fs.open(uri, "rb", **open_kwargs) as stream:
         raw = stream.read(cap + 1)

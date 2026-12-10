@@ -8,7 +8,7 @@ from huggingface_mcp import runtime
 from huggingface_mcp.client import validate_max_bytes
 from huggingface_mcp.helpers.files import do_read_repo_file, read_repo_file
 from huggingface_mcp.runtime import HuggingfaceMcpError
-from tests.fakes import FakeFs, RepoFile, make_handle
+from tests.fakes import FakeFs, RepoFile, make_handle, make_info
 
 
 @pytest.fixture
@@ -82,6 +82,81 @@ def test_read_repo_file_reads_text(wired) -> None:
             "repo_type": "model",
         },
     )
+
+
+@pytest.mark.parametrize(
+    ("repo_type", "method", "ownerless", "canonical", "uri"),
+    [
+        (
+            "model",
+            "model_info",
+            "bert-base-uncased",
+            "google-bert/bert-base-uncased",
+            "hf://google-bert/bert-base-uncased/config.json",
+        ),
+        (
+            "dataset",
+            "dataset_info",
+            "squad",
+            "rajpurkar/squad",
+            "hf://datasets/rajpurkar/squad/config.json",
+        ),
+        (
+            "space",
+            "space_info",
+            "my-space",
+            "owner/my-space",
+            "hf://spaces/owner/my-space/config.json",
+        ),
+    ],
+)
+def test_read_repo_file_ownerless_id_uses_canonical_uri(
+    wired, repo_type: str, method: str, ownerless: str, canonical: str, uri: str
+) -> None:
+    handle = _wire_file(wired, uri, b'{"key": "value"}')
+    handle.api.responses[method] = make_info(id=canonical)
+
+    result = do_read_repo_file(ownerless, "config.json", repo_type=repo_type)
+
+    assert result["repo_id"] == ownerless
+    assert result["text"] == '{"key": "value"}'
+    assert handle.fs.opens == [(uri, "rb", {})]
+    assert (method, {"repo_id": ownerless}) in handle.api.calls
+
+
+@pytest.mark.parametrize("canonical", [None, ""])
+def test_read_repo_file_ownerless_fallback_when_info_has_no_id(
+    wired, canonical: Any
+) -> None:
+    uri = "hf://bert-base-uncased/config.json"
+    handle = _wire_file(wired, uri, b"{}")
+    handle.api.responses["model_info"] = make_info(id=canonical)
+
+    result = do_read_repo_file("bert-base-uncased", "config.json")
+
+    assert result["repo_id"] == "bert-base-uncased"
+    assert result["text"] == "{}"
+    assert handle.fs.opens == [(uri, "rb", {})]
+    assert ("model_info", {"repo_id": "bert-base-uncased"}) in handle.api.calls
+
+
+def test_read_repo_file_ownerful_id_skips_canonicalization(wired) -> None:
+    uri = "hf://owner/repo/config.json"
+    handle = _wire_file(wired, uri, b"{}")
+
+    result = do_read_repo_file("owner/repo", "config.json")
+
+    assert result["repo_id"] == "owner/repo"
+    assert [method for method, _kwargs in handle.api.calls] == ["get_paths_info"]
+
+
+def test_read_repo_file_missing_file_maps_to_not_found(wired) -> None:
+    wired(files={}, api_files=[RepoFile(path="config.json", size=2)])
+
+    with pytest.raises(HuggingfaceMcpError) as caught:
+        do_read_repo_file("owner/repo", "config.json")
+
+    assert caught.value.code == "NOT_FOUND"
 
 
 def test_read_repo_file_forwards_revision(wired) -> None:

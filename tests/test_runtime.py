@@ -90,6 +90,7 @@ def test_http_status_mapping(status: int, code: str) -> None:
     [
         ("GatedRepoError", "GATED"),
         ("RepositoryNotFoundError", "NOT_FOUND"),
+        ("FileNotFoundError", "NOT_FOUND"),
         ("EntryNotFoundError", "NOT_FOUND"),
         ("RevisionNotFoundError", "NOT_FOUND"),
         ("RemoteEntryNotFoundError", "NOT_FOUND"),
@@ -102,6 +103,10 @@ def test_http_status_mapping(status: int, code: str) -> None:
 def test_exception_class_mapping(class_name: str, code: str) -> None:
     exc_type = type(class_name, (Exception,), {})
     assert raised_code(exc_type()) == code
+
+
+def test_file_not_found_error_maps_to_not_found() -> None:
+    assert raised_code(FileNotFoundError("missing")) == "NOT_FOUND"
 
 
 def test_status_code_attribute_is_also_used() -> None:
