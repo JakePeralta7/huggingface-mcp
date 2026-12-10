@@ -12,7 +12,9 @@ from huggingface_mcp.helpers.repos import (
     do_list_repo_files,
     do_list_repo_refs,
     list_repo_files,
+    list_repo_refs,
 )
+from huggingface_mcp.runtime import HuggingfaceMcpError
 from tests.fakes import RepoFile, RepoFolder, make_commit, make_handle, make_ref
 
 
@@ -258,6 +260,8 @@ def test_list_repo_refs_maps_refs(wired) -> None:
     ]
     assert result["tags"][0]["name"] == "v1.0.0"
     assert result["pull_requests"] == []
+    assert result["has_more"] is False
+    assert result["next_offset"] is None
     assert result["request_id"]
     assert handle.api.calls[-1] == (
         "list_repo_refs",
@@ -280,3 +284,98 @@ def test_list_repo_refs_includes_pull_requests(wired) -> None:
 
     assert result["pull_requests"][0]["ref"] == "refs/pr/1"
     assert handle.api.calls[-1][1]["include_pull_requests"] is True
+
+
+def _refs_response(branches: int, tags: int, pull_requests: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        branches=[make_ref(name=f"branch{index}") for index in range(branches)],
+        tags=[
+            make_ref(name=f"tag{index}", ref=f"refs/tags/tag{index}")
+            for index in range(tags)
+        ],
+        pull_requests=[
+            make_ref(name=f"pr{index}", ref=f"refs/pr/{index}")
+            for index in range(pull_requests)
+        ],
+        converts=[],
+    )
+
+
+def test_list_repo_refs_paginates_each_list(wired) -> None:
+    handle = wired()
+    handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
+
+    result = do_list_repo_refs(
+        "owner/repo", include_pull_requests=True, limit=2, offset=2
+    )
+
+    assert [ref["name"] for ref in result["branches"]] == ["branch2", "branch3"]
+    assert [ref["name"] for ref in result["tags"]] == ["tag2", "tag3"]
+    assert [ref["name"] for ref in result["pull_requests"]] == ["pr2", "pr3"]
+    assert result["has_more"] is True
+    assert result["next_offset"] == 4
+
+
+def test_list_repo_refs_last_page_has_no_more(wired) -> None:
+    handle = wired()
+    handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
+
+    result = do_list_repo_refs("owner/repo", limit=2, offset=4)
+
+    assert [ref["name"] for ref in result["branches"]] == ["branch4"]
+    assert [ref["name"] for ref in result["tags"]] == ["tag4"]
+    assert result["has_more"] is False
+    assert result["next_offset"] is None
+
+
+def test_list_repo_refs_has_more_when_only_one_list_extends(wired) -> None:
+    handle = wired()
+    handle.api.responses["list_repo_refs"] = _refs_response(1, 5, 0)
+
+    result = do_list_repo_refs("owner/repo", limit=2, offset=0)
+
+    assert [ref["name"] for ref in result["branches"]] == ["branch0"]
+    assert [ref["name"] for ref in result["tags"]] == ["tag0", "tag1"]
+    assert result["pull_requests"] == []
+    assert result["has_more"] is True
+    assert result["next_offset"] == 2
+
+
+def test_list_repo_refs_limit_is_clamped_to_max_items(wired) -> None:
+    handle = wired(max_items=2)
+    handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
+
+    result = do_list_repo_refs("owner/repo", limit=50)
+
+    assert len(result["branches"]) == 2
+    assert len(result["tags"]) == 2
+    assert len(result["pull_requests"]) == 2
+    assert result["has_more"] is True
+    assert result["next_offset"] == 2
+
+
+@pytest.mark.parametrize(
+    ("limit", "offset"), [(0, 0), (-1, 0), (1, -1), (True, 0), (1, False)]
+)
+def test_list_repo_refs_rejects_invalid_paging(
+    wired, limit: Any, offset: Any
+) -> None:
+    handle = wired()
+    handle.api.responses["list_repo_refs"] = _refs_response(1, 1, 1)
+
+    with pytest.raises(HuggingfaceMcpError) as caught:
+        do_list_repo_refs("owner/repo", limit=limit, offset=offset)
+
+    assert caught.value.code == "INVALID_INPUT"
+    assert handle.api.calls == []
+
+
+def test_list_repo_refs_tool_delegates_paging(wired) -> None:
+    handle = wired()
+    handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
+
+    result = list_repo_refs("owner/repo", limit=2, offset=4)
+
+    assert [ref["name"] for ref in result["branches"]] == ["branch4"]
+    assert result["has_more"] is False
+    assert result["next_offset"] is None

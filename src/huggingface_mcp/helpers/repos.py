@@ -115,17 +115,29 @@ def do_list_repo_refs(
     repo_id: str,
     repo_type: str = "model",
     include_pull_requests: bool = False,
+    limit: int = 20,
+    offset: int = 0,
 ) -> RefsResult:
-    """Return branches, tags and pull requests of a repository."""
+    """Return one page of branches, tags and pull requests of a repository."""
     handle = runtime.get_client()
+    repo_id = client.validate_repo_id(repo_id)
+    repo_type = client.validate_repo_type(repo_type)
+    limit, offset = client.validate_page(limit, offset, handle.settings.max_items)
     refs = client.list_repo_refs(
         handle,
-        client.validate_repo_id(repo_id),
-        repo_type=client.validate_repo_type(repo_type),
+        repo_id,
+        repo_type=repo_type,
         include_pull_requests=include_pull_requests,
     )
+    mapped = client.repo_refs(refs)
+    end = offset + limit
+    has_more = any(len(mapped[key]) > end for key in mapped)
     return RefsResult(
-        **client.repo_refs(refs),
+        branches=mapped["branches"][offset:end],
+        tags=mapped["tags"][offset:end],
+        pull_requests=mapped["pull_requests"][offset:end],
+        has_more=has_more,
+        next_offset=end if has_more else None,
         request_id=runtime.get_correlation_id() or "",
     )
 
@@ -135,6 +147,8 @@ def list_repo_refs(
     repo_id: RepoId,
     repo_type: RepoType = "model",
     include_pull_requests: IncludePullRequests = False,
+    limit: Limit = 20,
+    offset: Offset = 0,
 ) -> RefsResult:
     """List branches, tags and pull requests of a Hugging Face repository."""
-    return do_list_repo_refs(repo_id, repo_type, include_pull_requests)
+    return do_list_repo_refs(repo_id, repo_type, include_pull_requests, limit, offset)

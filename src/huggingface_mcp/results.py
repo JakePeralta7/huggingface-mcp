@@ -194,11 +194,13 @@ class RefEntry(TypedDict):
 
 
 class RefsResult(DetailMeta):
-    """Branches, tags and pull requests of one repository."""
+    """One page of branches, tags and pull requests of one repository."""
 
     branches: list[RefEntry]
     tags: list[RefEntry]
     pull_requests: list[RefEntry]
+    has_more: bool
+    next_offset: int | None
 
 
 class WhoAmIOrg(TypedDict):
