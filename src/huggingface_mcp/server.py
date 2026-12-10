@@ -17,6 +17,11 @@ from huggingface_mcp import __version__
 from huggingface_mcp import runtime
 from huggingface_mcp.client import create_client
 
+# Importing the helper modules registers their tools on the shared MCP server.
+from huggingface_mcp.helpers import datasets as _datasets  # noqa: F401
+from huggingface_mcp.helpers import models as _models  # noqa: F401
+from huggingface_mcp.helpers import spaces as _spaces  # noqa: F401
+
 _DEFAULT_ENDPOINT = "https://huggingface.co"
 _DEFAULT_DATASETS_SERVER = "https://datasets-server.huggingface.co"
 _DEFAULT_MAX_ITEMS = 100
