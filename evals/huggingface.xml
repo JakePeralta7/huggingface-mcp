@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>What is the pipeline tag of the model openai-community/gpt2?</question>
+    <answer>text-generation</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the library_name of the model sentence-transformers/all-MiniLM-L6-v2?</question>
+    <answer>sentence-transformers</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Under which license is the model google-bert/bert-base-uncased published, according to its model card?</question>
+    <answer>apache-2.0</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the only task category listed for the dataset nyu-mll/glue?</question>
+    <answer>text-classification</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What dataset-viewer configuration name does the dataset stanfordnlp/imdb use?</question>
+    <answer>plain_text</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which SDK does the Space gradio/hello_world use?</question>
+    <answer>gradio</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>For the dataset nyu-mll/glue, what is the name of the cola configuration's training split in the dataset viewer?</question>
+    <answer>train</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the label value of the first row (row_idx 0) of the cola training split of the dataset nyu-mll/glue?</question>
+    <answer>1</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the model_type value in the config.json file of the model google-bert/bert-base-uncased?</question>
+    <answer>bert</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the name of the only branch of the model repository openai-community/gpt2?</question>
+    <answer>main</answer>
+  </qa_pair>
+</evaluation>
