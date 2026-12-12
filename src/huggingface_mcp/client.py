@@ -35,9 +35,12 @@ from huggingface_mcp.results import (
     ModelSummary,
     RefEntry,
     RepoFileEntry,
+    RowsDetails,
     SpaceDetails,
     SpaceSummary,
     SplitEntry,
+    SplitsDetails,
+    StatisticsDetails,
     UserOverview,
     WhoAmIOrg,
 )
@@ -770,7 +773,7 @@ def _split_entry(entry: Any) -> SplitEntry:
     return cast(SplitEntry, json_safe(raw))
 
 
-def splits_details(payload: Any, repo_id: str) -> dict[str, Any]:
+def splits_details(payload: Any, repo_id: str) -> SplitsDetails:
     """Map a ``/splits`` payload to curated splits/pending/failed lists."""
     data = payload if isinstance(payload, Mapping) else {}
     return {
@@ -781,7 +784,7 @@ def splits_details(payload: Any, repo_id: str) -> dict[str, Any]:
     }
 
 
-def rows_details(payload: Any, repo_id: str, config: str, split: str) -> dict[str, Any]:
+def rows_details(payload: Any, repo_id: str, config: str, split: str) -> RowsDetails:
     """Map a ``/rows`` payload, running every cell through ``json_safe``."""
     data = payload if isinstance(payload, Mapping) else {}
     rows: list[DatasetRow] = []
@@ -807,7 +810,7 @@ def rows_details(payload: Any, repo_id: str, config: str, split: str) -> dict[st
     }
 
 
-def statistics_details(payload: Any, repo_id: str, config: str, split: str) -> dict[str, Any]:
+def statistics_details(payload: Any, repo_id: str, config: str, split: str) -> StatisticsDetails:
     """Map a ``/statistics`` payload to curated viewer statistics."""
     data = payload if isinstance(payload, Mapping) else {}
     return {

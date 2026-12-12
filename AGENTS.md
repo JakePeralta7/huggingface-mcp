@@ -6,7 +6,7 @@
 - `check` (edit loop): `uv run ruff check .` then `uv run ruff format --check .`
   (format with `uv run ruff format .`).
 - `check:commit`: `uv run ruff check .` then `uv run ruff format --check .` then
-  `uv run pyright` then `uv run pytest -q`.
+  `uv run mypy src` then `uv run pytest -q`.
 - `check:full`: same as `check:commit` (CI runs the Python 3.14 and 3.15 matrix).
 - Narrow loop: `uv run pytest tests/test_contracts.py -q` after changing a tool
   signature, env var, or module boundary.
@@ -16,8 +16,9 @@
 - Build image: `docker build -t huggingface-mcp:dev .`.
 - Live tier: `$env:HF_INTEGRATION = "1"; uv run pytest -q -m integration`
   (anonymous public-Hub reads; needs network, no service container).
-- Committed `pyrightconfig.json` points at `.venv`; install deps before trusting
-  editor "import could not be resolved" diagnostics.
+- mypy configuration lives in `pyproject.toml` (`[tool.mypy]`); install deps
+  (`uv sync --group dev`) before trusting editor "import could not be
+  resolved" diagnostics.
 - The dev shell is Windows PowerShell: prefer temp `.py` files over inline
   `python -c "..."` to avoid quoting problems.
 

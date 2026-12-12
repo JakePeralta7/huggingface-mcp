@@ -303,13 +303,18 @@ class SplitEntry(TypedDict):
     split: str | None
 
 
-class SplitsResult(TypedDict):
+class SplitsDetails(TypedDict):
     """Dataset-viewer splits, pending conversions and failures."""
 
     dataset: str
     splits: list[SplitEntry]
     pending: list[Any]
     failed: list[Any]
+
+
+class SplitsResult(SplitsDetails):
+    """Dataset-viewer splits result envelope."""
+
     request_id: str
 
 
@@ -320,7 +325,7 @@ class DatasetRow(TypedDict):
     row: dict[str, Any]
 
 
-class RowsResult(TypedDict):
+class RowsDetails(TypedDict):
     """One page of dataset-viewer rows."""
 
     dataset: str
@@ -329,10 +334,15 @@ class RowsResult(TypedDict):
     features: list[Any]
     rows: list[DatasetRow]
     num_rows_total: int | None
+
+
+class RowsResult(RowsDetails):
+    """Dataset-viewer rows result envelope."""
+
     request_id: str
 
 
-class StatisticsResult(TypedDict):
+class StatisticsDetails(TypedDict):
     """Dataset-viewer statistics for one config and split."""
 
     dataset: str
@@ -341,4 +351,9 @@ class StatisticsResult(TypedDict):
     num_examples: int | None
     partial: bool | None
     statistics: list[Any]
+
+
+class StatisticsResult(StatisticsDetails):
+    """Dataset-viewer statistics result envelope."""
+
     request_id: str
