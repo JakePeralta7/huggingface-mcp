@@ -149,13 +149,8 @@ def test_sensitive_arguments_are_redacted_from_logs(
     def tool(repo_id: str, token: str, content: str) -> str:
         return "ok"
 
-    assert (
-        tool(repo_id="openai-community/gpt2", token="hf_secret", content="file text")
-        == "ok"
-    )
-    safe_args = next(
-        record.safe_args for record in caplog.records if hasattr(record, "safe_args")
-    )
+    assert tool(repo_id="openai-community/gpt2", token="hf_secret", content="file text") == "ok"
+    safe_args = next(record.safe_args for record in caplog.records if hasattr(record, "safe_args"))
     assert safe_args["repo_id"] == "openai-community/gpt2"
     assert safe_args["token"] == "[REDACTED]"
     assert safe_args["content"] == "[REDACTED]"

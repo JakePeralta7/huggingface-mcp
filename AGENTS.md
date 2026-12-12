@@ -3,8 +3,10 @@
 ## Commands and verification tiers
 
 - Install: `uv sync --group dev` (Python >= 3.14; creates `.venv`).
-- `check` (edit loop): `uv run pyright`.
-- `check:commit`: `uv run pyright` then `uv run pytest -q`.
+- `check` (edit loop): `uv run ruff check .` then `uv run ruff format --check .`
+  (format with `uv run ruff format .`).
+- `check:commit`: `uv run ruff check .` then `uv run ruff format --check .` then
+  `uv run pyright` then `uv run pytest -q`.
 - `check:full`: same as `check:commit` (CI runs the Python 3.14 and 3.15 matrix).
 - Narrow loop: `uv run pytest tests/test_contracts.py -q` after changing a tool
   signature, env var, or module boundary.

@@ -66,9 +66,7 @@ def list_repo_files(
     offset: Offset = 0,
 ) -> RepoFilesResult:
     """List files and folders in a Hugging Face repository tree."""
-    return do_list_repo_files(
-        repo_id, repo_type, revision, path, recursive, limit, offset
-    )
+    return do_list_repo_files(repo_id, repo_type, revision, path, recursive, limit, offset)
 
 
 @runtime.hf_errors
@@ -85,9 +83,7 @@ def do_list_repo_commits(
     repo_type = client.validate_repo_type(repo_type)
     revision = client.validate_revision(revision)
     limit, offset = client.validate_page(limit, offset, handle.settings.max_items)
-    commits = client.list_repo_commits(
-        handle, repo_id, revision=revision, repo_type=repo_type
-    )
+    commits = client.list_repo_commits(handle, repo_id, revision=revision, repo_type=repo_type)
     items, has_more = client.page(commits, limit, offset)
     return {
         "items": [client.commit_entry(info) for info in items],

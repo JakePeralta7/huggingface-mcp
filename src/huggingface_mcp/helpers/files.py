@@ -34,11 +34,7 @@ def do_read_repo_file(
     else:
         info = infos
     size_value = getattr(info, "size", None) if info is not None else None
-    size = (
-        size_value
-        if isinstance(size_value, int) and not isinstance(size_value, bool)
-        else None
-    )
+    size = size_value if isinstance(size_value, int) and not isinstance(size_value, bool) else None
     fs_repo_id = client.canonical_repo_id(handle, repo_id, repo_type)
     uri = f"hf://{_PREFIX_BY_TYPE[repo_type]}{fs_repo_id}/{validated_path}"
     open_kwargs = {"revision": revision} if revision is not None else {}

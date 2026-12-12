@@ -60,9 +60,7 @@ def test_viewer_get_sends_bearer_only_with_token(wired) -> None:
 
     authed = wired(http=_http_with({"ok": True}), token="hf_test-token")
     _viewer_get(authed, "rows", {"dataset": "owner/repo"})
-    assert authed.http.calls[-1]["headers"] == {
-        "Authorization": "Bearer hf_test-token"
-    }
+    assert authed.http.calls[-1]["headers"] == {"Authorization": "Bearer hf_test-token"}
 
 
 def test_viewer_get_raises_viewer_error(wired) -> None:
@@ -251,9 +249,7 @@ def test_get_dataset_statistics_maps_payload(wired) -> None:
     assert result["split"] == "train"
     assert result["num_examples"] == 8551
     assert result["partial"] is False
-    assert result["statistics"] == [
-        {"name": "sentence", "type": "string", "num_valid": 8551}
-    ]
+    assert result["statistics"] == [{"name": "sentence", "type": "string", "num_valid": 8551}]
     assert result["request_id"]
     call = handle.http.calls[-1]
     assert call["url"] == "https://datasets-server.huggingface.co/statistics"

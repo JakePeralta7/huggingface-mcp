@@ -66,9 +66,7 @@ def search_datasets(
 
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)
 @runtime.hf_errors
-def get_dataset(
-    repo_id: RepoId, revision: Revision | None = None
-) -> DatasetDetailsResult:
+def get_dataset(repo_id: RepoId, revision: Revision | None = None) -> DatasetDetailsResult:
     """Fetch curated details for one Hugging Face dataset."""
     handle = runtime.get_client()
     info = client.get_dataset_info(

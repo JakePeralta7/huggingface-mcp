@@ -32,8 +32,7 @@ Revision = Annotated[
     str,
     Field(
         description=(
-            "Git revision: branch, tag or commit hash. Defaults to the "
-            "repository's main revision."
+            "Git revision: branch, tag or commit hash. Defaults to the repository's main revision."
         ),
         min_length=1,
         max_length=256,
@@ -55,10 +54,7 @@ FilePath = Annotated[
 Limit = Annotated[
     int,
     Field(
-        description=(
-            "Maximum items to return. Values above HF_MAX_ITEMS are clamped "
-            "to that cap."
-        ),
+        description=("Maximum items to return. Values above HF_MAX_ITEMS are clamped to that cap."),
         ge=1,
     ),
 ]
@@ -72,8 +68,7 @@ MaxBytes = Annotated[
     int | None,
     Field(
         description=(
-            "Maximum bytes to read from a file. Defaults to HF_MAX_FILE_BYTES "
-            "and cannot exceed it."
+            "Maximum bytes to read from a file. Defaults to HF_MAX_FILE_BYTES and cannot exceed it."
         ),
         ge=1,
     ),
@@ -185,8 +180,7 @@ CollectionItemFilter = Annotated[
     str | None,
     Field(
         description=(
-            "Restrict results to collections containing this item (for "
-            "example `model:owner/repo`)."
+            "Restrict results to collections containing this item (for example `model:owner/repo`)."
         ),
         min_length=1,
         max_length=512,

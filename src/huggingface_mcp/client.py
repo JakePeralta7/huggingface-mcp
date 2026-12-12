@@ -14,14 +14,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, is_dataclass
 from datetime import date, datetime
 from enum import Enum
-from typing import TYPE_CHECKING, Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from huggingface_hub import HfApi, HfFileSystem
 from huggingface_hub.utils import (
     HFValidationError,
     get_session,
-    validate_repo_id as _validate_repo_id,
 )
+from huggingface_hub.utils import validate_repo_id as _validate_repo_id
 
 from huggingface_mcp.results import (
     CollectionDetails,
@@ -208,15 +208,13 @@ def validate_viewer_arg(value: str, name: str = "value") -> str:
 # Pagination and JSON-safe mapping
 # ---------------------------------------------------------------------------
 
-_T = TypeVar("_T")
-
 _TAG_LIMIT = 100
 
 
-def page(items: Iterable[_T], limit: int, offset: int) -> tuple[list[_T], bool]:
+def page[T](items: Iterable[T], limit: int, offset: int) -> tuple[list[T], bool]:
     """Take one page out of ``items`` and report whether more remain."""
     end = offset + limit
-    window: list[_T] = []
+    window: list[T] = []
     has_more = False
     for index, item in enumerate(items):
         if index < offset:
@@ -244,13 +242,9 @@ def json_safe(value: Any, max_string: int = 2000) -> Any:
     if isinstance(value, str):
         return value[:max_string]
     if is_dataclass(value) and not isinstance(value, type):
-        return {
-            key: json_safe(item, max_string) for key, item in asdict(value).items()
-        }
+        return {key: json_safe(item, max_string) for key, item in asdict(value).items()}
     if isinstance(value, Mapping):
-        return {
-            str(key): json_safe(item, max_string) for key, item in value.items()
-        }
+        return {str(key): json_safe(item, max_string) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [json_safe(item, max_string) for item in value]
     return str(value)
@@ -265,9 +259,7 @@ def _repo_url(settings: Settings, repo_id: str, kind: str) -> str:
     return f"{base}/{repo_id}"
 
 
-def _summary_fields(
-    info: Any, settings: Settings, kind: str
-) -> dict[str, Any]:
+def _summary_fields(info: Any, settings: Settings, kind: str) -> dict[str, Any]:
     repo_id = str(getattr(info, "id", ""))
     tags = getattr(info, "tags", None) or []
     return {
@@ -296,9 +288,7 @@ def model_summary(info: Any, settings: Settings) -> ModelSummary:
 
 def dataset_summary(info: Any, settings: Settings) -> DatasetSummary:
     """Map a ``DatasetInfo`` to the published summary shape."""
-    return cast(
-        DatasetSummary, json_safe(_summary_fields(info, settings, "dataset"))
-    )
+    return cast(DatasetSummary, json_safe(_summary_fields(info, settings, "dataset")))
 
 
 def space_summary(info: Any, settings: Settings) -> SpaceSummary:
@@ -348,9 +338,7 @@ def space_details(info: Any, settings: Settings) -> SpaceDetails:
         "card_data": _card_data(info),
         "files_count": _files_count(info),
         "stage": getattr(runtime, "stage", None) if runtime is not None else None,
-        "hardware": (
-            getattr(runtime, "hardware", None) if runtime is not None else None
-        ),
+        "hardware": (getattr(runtime, "hardware", None) if runtime is not None else None),
     }
     return cast(SpaceDetails, json_safe(details))
 
@@ -453,30 +441,22 @@ def _revision_kwargs(revision: str | None) -> dict[str, str]:
     return {} if revision is None else {"revision": revision}
 
 
-def get_model_info(
-    handle: ClientHandle, repo_id: str, revision: str | None = None
-) -> Any:
+def get_model_info(handle: ClientHandle, repo_id: str, revision: str | None = None) -> Any:
     """Fetch raw model info for ``repo_id`` at ``revision``."""
     return handle.api.model_info(repo_id, **_revision_kwargs(revision))
 
 
-def get_dataset_info(
-    handle: ClientHandle, repo_id: str, revision: str | None = None
-) -> Any:
+def get_dataset_info(handle: ClientHandle, repo_id: str, revision: str | None = None) -> Any:
     """Fetch raw dataset info for ``repo_id`` at ``revision``."""
     return handle.api.dataset_info(repo_id, **_revision_kwargs(revision))
 
 
-def get_space_info(
-    handle: ClientHandle, repo_id: str, revision: str | None = None
-) -> Any:
+def get_space_info(handle: ClientHandle, repo_id: str, revision: str | None = None) -> Any:
     """Fetch raw Space info for ``repo_id`` at ``revision``."""
     return handle.api.space_info(repo_id, **_revision_kwargs(revision))
 
 
-def canonical_repo_id(
-    handle: ClientHandle, repo_id: str, repo_type: str = "model"
-) -> str:
+def canonical_repo_id(handle: ClientHandle, repo_id: str, repo_type: str = "model") -> str:
     """Resolve an ownerless ``repo_id`` to its canonical ``owner/name`` form.
 
     Ownerful IDs return unchanged without an API call. When the typed info
@@ -550,9 +530,7 @@ def repo_refs(info: Any) -> dict[str, Any]:
     return {
         "branches": [ref_entry(ref) for ref in (_field(info, "branches") or [])],
         "tags": [ref_entry(ref) for ref in (_field(info, "tags") or [])],
-        "pull_requests": [
-            ref_entry(ref) for ref in (_field(info, "pull_requests") or [])
-        ],
+        "pull_requests": [ref_entry(ref) for ref in (_field(info, "pull_requests") or [])],
     }
 
 
@@ -644,9 +622,7 @@ def collection_details(info: Any) -> CollectionDetails:
         "title": _field(info, "title"),
         "owner": _field(info, "owner"),
         "overview": overview,
-        "items": [
-            collection_item_entry(item) for item in (_field(info, "items") or [])
-        ],
+        "items": [collection_item_entry(item) for item in (_field(info, "items") or [])],
         "last_modified": last_modified,
         "upvotes": _field(info, "upvotes"),
     }
@@ -694,9 +670,7 @@ def list_repo_commits(
     repo_type: str = "model",
 ) -> Any:
     """Fetch all commits of ``repo_id`` (paginate locally)."""
-    return handle.api.list_repo_commits(
-        repo_id, repo_type=repo_type, **_revision_kwargs(revision)
-    )
+    return handle.api.list_repo_commits(repo_id, repo_type=repo_type, **_revision_kwargs(revision))
 
 
 def list_repo_refs(
@@ -807,9 +781,7 @@ def splits_details(payload: Any, repo_id: str) -> dict[str, Any]:
     }
 
 
-def rows_details(
-    payload: Any, repo_id: str, config: str, split: str
-) -> dict[str, Any]:
+def rows_details(payload: Any, repo_id: str, config: str, split: str) -> dict[str, Any]:
     """Map a ``/rows`` payload, running every cell through ``json_safe``."""
     data = payload if isinstance(payload, Mapping) else {}
     rows: list[DatasetRow] = []
@@ -835,9 +807,7 @@ def rows_details(
     }
 
 
-def statistics_details(
-    payload: Any, repo_id: str, config: str, split: str
-) -> dict[str, Any]:
+def statistics_details(payload: Any, repo_id: str, config: str, split: str) -> dict[str, Any]:
     """Map a ``/statistics`` payload to curated viewer statistics."""
     data = payload if isinstance(payload, Mapping) else {}
     return {

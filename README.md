@@ -206,6 +206,8 @@ Docker:
 
 - `uv sync --group dev`
 - `uv run pytest -q`
+- `uv run ruff check .` and `uv run ruff format --check .` (lint and format;
+  apply fixes with `uv run ruff format .`)
 - `uv run pyright` (type check)
 - `uv run python -m huggingface_mcp` (starts anonymously when `HF_TOKEN` is unset; `whoami` then reports `authenticated=false`)
 - `$env:HF_INTEGRATION = "1"; uv run pytest -q -m integration` for live checks against the public Hub (anonymous read-only; needs network)

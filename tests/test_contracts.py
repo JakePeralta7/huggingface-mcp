@@ -312,9 +312,7 @@ def test_invalid_repo_id_surfaces_a_coded_tool_error() -> None:
     runtime.set_client(make_handle(api=FakeHfApi()))
     try:
         with pytest.raises(ToolError) as caught:
-            asyncio.run(
-                runtime.mcp.call_tool("get_model", {"repo_id": "bad repo id"})
-            )
+            asyncio.run(runtime.mcp.call_tool("get_model", {"repo_id": "bad repo id"}))
         assert "INVALID_INPUT" in str(caught.value)
     finally:
         runtime.set_client(None)

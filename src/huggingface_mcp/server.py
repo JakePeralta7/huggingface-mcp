@@ -13,8 +13,7 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from huggingface_mcp import __version__
-from huggingface_mcp import runtime
+from huggingface_mcp import __version__, runtime
 from huggingface_mcp.client import create_client
 
 # Importing the helper modules registers their tools on the shared MCP server.
@@ -48,14 +47,10 @@ def _env_url(name: str, raw: str | None, default: str) -> str:
     """Validate an http(s) URL and strip its trailing slash."""
     value = (raw or "").strip() or default
     if not value.startswith(("http://", "https://")):
-        raise RuntimeError(
-            f"Invalid {name}: {raw!r} (expected an http:// or https:// URL)"
-        )
+        raise RuntimeError(f"Invalid {name}: {raw!r} (expected an http:// or https:// URL)")
     value = value.rstrip("/")
     if not value.partition("://")[2]:
-        raise RuntimeError(
-            f"Invalid {name}: {raw!r} (expected an http:// or https:// URL)"
-        )
+        raise RuntimeError(f"Invalid {name}: {raw!r} (expected an http:// or https:// URL)")
     return value
 
 
@@ -67,9 +62,7 @@ def _env_int(name: str, raw: str | None, default: int) -> int:
     try:
         parsed = int(value)
     except ValueError:
-        raise RuntimeError(
-            f"Invalid {name}: {raw!r} (expected an integer >= 1)"
-        ) from None
+        raise RuntimeError(f"Invalid {name}: {raw!r} (expected an integer >= 1)") from None
     if parsed < 1:
         raise RuntimeError(f"{name} must be >= 1: {parsed!r}")
     return parsed

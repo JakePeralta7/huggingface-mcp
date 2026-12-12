@@ -46,9 +46,7 @@ def whoami() -> WhoAmIResult:
 def do_get_user(username: str) -> UserOverviewResult:
     """Return the public overview for one Hub user."""
     handle = runtime.get_client()
-    info = client.get_user_overview(
-        handle, client.validate_account(username, name="username")
-    )
+    info = client.get_user_overview(handle, client.validate_account(username, name="username"))
     return UserOverviewResult(
         **client.user_overview(info),
         request_id=runtime.get_correlation_id() or "",
@@ -62,9 +60,7 @@ def get_user(username: Username) -> UserOverviewResult:
 
 
 @runtime.hf_errors
-def do_list_org_members(
-    organization: str, limit: int = 20, offset: int = 0
-) -> OrgMembersResult:
+def do_list_org_members(organization: str, limit: int = 20, offset: int = 0) -> OrgMembersResult:
     """Return one page of organization members, paginating locally."""
     handle = runtime.get_client()
     organization = client.validate_account(organization, name="organization")

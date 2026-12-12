@@ -125,9 +125,7 @@ def test_read_repo_file_ownerless_id_uses_canonical_uri(
 
 
 @pytest.mark.parametrize("canonical", [None, ""])
-def test_read_repo_file_ownerless_fallback_when_info_has_no_id(
-    wired, canonical: Any
-) -> None:
+def test_read_repo_file_ownerless_fallback_when_info_has_no_id(wired, canonical: Any) -> None:
     uri = "hf://bert-base-uncased/config.json"
     handle = _wire_file(wired, uri, b"{}")
     handle.api.responses["model_info"] = make_info(id=canonical)

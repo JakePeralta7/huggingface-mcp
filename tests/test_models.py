@@ -138,9 +138,7 @@ def test_search_models_maps_summaries(wired) -> None:
 
 def test_search_models_paginates(wired) -> None:
     handle = wired()
-    handle.api.responses["list_models"] = [
-        make_info(id=f"owner/repo{index}") for index in range(5)
-    ]
+    handle.api.responses["list_models"] = [make_info(id=f"owner/repo{index}") for index in range(5)]
 
     result = do_search_models(limit=2, offset=2)
 
@@ -156,9 +154,7 @@ def test_search_models_paginates(wired) -> None:
 
 def test_search_models_last_page_has_no_more(wired) -> None:
     handle = wired()
-    handle.api.responses["list_models"] = [
-        make_info(id=f"owner/repo{index}") for index in range(5)
-    ]
+    handle.api.responses["list_models"] = [make_info(id=f"owner/repo{index}") for index in range(5)]
 
     result = do_search_models(limit=2, offset=4)
 
@@ -169,9 +165,7 @@ def test_search_models_last_page_has_no_more(wired) -> None:
 
 def test_search_models_limit_is_clamped_to_max_items(wired) -> None:
     handle = wired(max_items=2)
-    handle.api.responses["list_models"] = [
-        make_info(id=f"owner/repo{index}") for index in range(5)
-    ]
+    handle.api.responses["list_models"] = [make_info(id=f"owner/repo{index}") for index in range(5)]
 
     result = do_search_models(limit=50)
 
@@ -243,9 +237,7 @@ def test_search_models_maps_direction_when_supported() -> None:
 
 def test_search_models_caps_tags(wired) -> None:
     handle = wired()
-    handle.api.responses["list_models"] = [
-        make_info(tags=[f"tag{index}" for index in range(150)])
-    ]
+    handle.api.responses["list_models"] = [make_info(tags=[f"tag{index}" for index in range(150)])]
 
     result = do_search_models()
 

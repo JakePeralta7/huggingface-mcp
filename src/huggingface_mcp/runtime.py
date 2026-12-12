@@ -117,9 +117,7 @@ def set_client(client: ClientHandle | None) -> None:
 def get_client() -> ClientHandle:
     """Return the injected client handle, failing closed if none was wired."""
     if _client is None:
-        raise HuggingfaceMcpError(
-            "CONFIG_ERROR", "Hugging Face client is not configured"
-        )
+        raise HuggingfaceMcpError("CONFIG_ERROR", "Hugging Face client is not configured")
     return _client
 
 
@@ -210,10 +208,8 @@ def hf_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
         )
         try:
             result = fn(*args, **kwargs)
-        except (HuggingfaceMcpError, ToolError):
-            logger.error(
-                "tool_call_error", extra={"correlation_id": cid, "tool": fn.__name__}
-            )
+        except HuggingfaceMcpError, ToolError:
+            logger.error("tool_call_error", extra={"correlation_id": cid, "tool": fn.__name__})
             raise
         except Exception as exc:
             code = _error_code(exc)

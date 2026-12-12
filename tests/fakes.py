@@ -39,9 +39,7 @@ class FakeHfApi:
     def _record(self, method: str, **kwargs: Any) -> Any:
         self.calls.append((method, kwargs))
         if method not in self.responses:
-            raise AssertionError(
-                f"Unexpected call to {method}; configure responses[{method!r}]"
-            )
+            raise AssertionError(f"Unexpected call to {method}; configure responses[{method!r}]")
         return self.responses[method]
 
     def list_models(self, **kwargs: Any) -> Any:
@@ -81,19 +79,13 @@ class FakeHfApi:
         return self._record("get_user_overview", username=username, **kwargs)
 
     def list_organization_members(self, organization: str, **kwargs: Any) -> Any:
-        return iter(
-            self._record(
-                "list_organization_members", organization=organization, **kwargs
-            )
-        )
+        return iter(self._record("list_organization_members", organization=organization, **kwargs))
 
     def list_collections(self, **kwargs: Any) -> Any:
         return iter(self._record("list_collections", **kwargs))
 
     def get_collection(self, collection_slug: str, **kwargs: Any) -> Any:
-        return self._record(
-            "get_collection", collection_slug=collection_slug, **kwargs
-        )
+        return self._record("get_collection", collection_slug=collection_slug, **kwargs)
 
 
 @dataclass

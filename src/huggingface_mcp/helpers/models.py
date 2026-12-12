@@ -66,9 +66,7 @@ def search_models(
 
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)
 @runtime.hf_errors
-def get_model(
-    repo_id: RepoId, revision: Revision | None = None
-) -> ModelDetailsResult:
+def get_model(repo_id: RepoId, revision: Revision | None = None) -> ModelDetailsResult:
     """Fetch curated details for one Hugging Face model."""
     handle = runtime.get_client()
     info = client.get_model_info(

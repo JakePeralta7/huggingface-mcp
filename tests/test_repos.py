@@ -197,8 +197,7 @@ def test_list_repo_files_tool_delegates(wired) -> None:
 def test_list_repo_commits_maps_and_paginates(wired) -> None:
     handle = wired()
     handle.api.responses["list_repo_commits"] = [
-        make_commit(commit_id=f"commit{index}", message=f"message {index}")
-        for index in range(5)
+        make_commit(commit_id=f"commit{index}", message=f"message {index}") for index in range(5)
     ]
 
     result = do_list_repo_commits("owner/repo", limit=2, offset=2)
@@ -218,9 +217,7 @@ def test_list_repo_commits_maps_and_paginates(wired) -> None:
 
 def test_list_repo_commits_truncates_long_messages(wired) -> None:
     handle = wired()
-    handle.api.responses["list_repo_commits"] = [
-        make_commit(message="x" * 5000, title="y" * 5000)
-    ]
+    handle.api.responses["list_repo_commits"] = [make_commit(message="x" * 5000, title="y" * 5000)]
 
     result = do_list_repo_commits("owner/repo")
 
@@ -289,13 +286,9 @@ def test_list_repo_refs_includes_pull_requests(wired) -> None:
 def _refs_response(branches: int, tags: int, pull_requests: int) -> SimpleNamespace:
     return SimpleNamespace(
         branches=[make_ref(name=f"branch{index}") for index in range(branches)],
-        tags=[
-            make_ref(name=f"tag{index}", ref=f"refs/tags/tag{index}")
-            for index in range(tags)
-        ],
+        tags=[make_ref(name=f"tag{index}", ref=f"refs/tags/tag{index}") for index in range(tags)],
         pull_requests=[
-            make_ref(name=f"pr{index}", ref=f"refs/pr/{index}")
-            for index in range(pull_requests)
+            make_ref(name=f"pr{index}", ref=f"refs/pr/{index}") for index in range(pull_requests)
         ],
         converts=[],
     )
@@ -305,9 +298,7 @@ def test_list_repo_refs_paginates_each_list(wired) -> None:
     handle = wired()
     handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
 
-    result = do_list_repo_refs(
-        "owner/repo", include_pull_requests=True, limit=2, offset=2
-    )
+    result = do_list_repo_refs("owner/repo", include_pull_requests=True, limit=2, offset=2)
 
     assert [ref["name"] for ref in result["branches"]] == ["branch2", "branch3"]
     assert [ref["name"] for ref in result["tags"]] == ["tag2", "tag3"]
@@ -354,12 +345,8 @@ def test_list_repo_refs_limit_is_clamped_to_max_items(wired) -> None:
     assert result["next_offset"] == 2
 
 
-@pytest.mark.parametrize(
-    ("limit", "offset"), [(0, 0), (-1, 0), (1, -1), (True, 0), (1, False)]
-)
-def test_list_repo_refs_rejects_invalid_paging(
-    wired, limit: Any, offset: Any
-) -> None:
+@pytest.mark.parametrize(("limit", "offset"), [(0, 0), (-1, 0), (1, -1), (True, 0), (1, False)])
+def test_list_repo_refs_rejects_invalid_paging(wired, limit: Any, offset: Any) -> None:
     handle = wired()
     handle.api.responses["list_repo_refs"] = _refs_response(1, 1, 1)
 

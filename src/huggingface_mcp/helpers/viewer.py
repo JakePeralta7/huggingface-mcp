@@ -77,9 +77,7 @@ def get_dataset_rows(
 
 
 @runtime.hf_errors
-def do_get_dataset_statistics(
-    repo_id: str, config: str, split: str
-) -> StatisticsResult:
+def do_get_dataset_statistics(repo_id: str, config: str, split: str) -> StatisticsResult:
     """Return dataset-viewer statistics for one config and split."""
     handle = runtime.get_client()
     repo_id = client.validate_repo_id(repo_id)
