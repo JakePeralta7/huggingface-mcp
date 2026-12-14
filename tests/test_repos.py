@@ -21,9 +21,7 @@ from tests.fakes import RepoFile, RepoFolder, make_commit, make_handle, make_ref
 @pytest.fixture
 def wired():
     def wire(**settings: Any):
-        handle = make_handle(**settings)
-        runtime.set_client(handle)
-        return handle
+        return make_handle(**settings)
 
     yield wire
     runtime.set_client(None)
@@ -92,7 +90,7 @@ def test_list_repo_files_maps_entries(wired) -> None:
         RepoFile(path="model.safetensors", size=None, lfs=None),
     ]
 
-    result = do_list_repo_files("owner/repo")
+    result = do_list_repo_files(handle, "owner/repo")
 
     assert result["items"] == [
         {"path": "config.json", "type": "file", "size": 42, "lfs": True},
@@ -109,6 +107,7 @@ def test_list_repo_files_forwards_arguments(wired) -> None:
     handle.api.responses["list_repo_tree"] = []
 
     do_list_repo_files(
+        handle,
         "owner/repo",
         repo_type="dataset",
         revision="refs/pr/1",
@@ -132,7 +131,7 @@ def test_list_repo_files_defaults(wired) -> None:
     handle = wired()
     handle.api.responses["list_repo_tree"] = []
 
-    do_list_repo_files("owner/repo")
+    do_list_repo_files(handle, "owner/repo")
 
     assert handle.api.calls[-1] == (
         "list_repo_tree",
@@ -151,7 +150,7 @@ def test_list_repo_files_paginates_locally(wired) -> None:
         RepoFile(path=f"file{index}.txt", size=index) for index in range(5)
     ]
 
-    result = do_list_repo_files("owner/repo", limit=2, offset=2)
+    result = do_list_repo_files(handle, "owner/repo", limit=2, offset=2)
 
     assert [item["path"] for item in result["items"]] == ["file2.txt", "file3.txt"]
     assert result["has_more"] is True
@@ -164,23 +163,24 @@ def test_list_repo_files_limit_is_clamped(wired) -> None:
         RepoFile(path=f"file{index}.txt", size=index) for index in range(5)
     ]
 
-    result = do_list_repo_files("owner/repo", limit=50)
+    result = do_list_repo_files(handle, "owner/repo", limit=50)
 
     assert len(result["items"]) == 2
     assert result["has_more"] is True
 
 
 def test_list_repo_files_rejects_traversal(wired) -> None:
-    wired()
+    handle = wired()
 
     with pytest.raises(Exception) as caught:
-        do_list_repo_files("owner/repo", path="../secret.txt")
+        do_list_repo_files(handle, "owner/repo", path="../secret.txt")
 
     assert "INVALID_INPUT" in str(caught.value)
 
 
 def test_list_repo_files_tool_delegates(wired) -> None:
     handle = wired()
+    runtime.set_client(handle)
     handle.api.responses["list_repo_tree"] = [RepoFile()]
 
     result = list_repo_files("owner/repo", limit=5)
@@ -200,7 +200,7 @@ def test_list_repo_commits_maps_and_paginates(wired) -> None:
         make_commit(commit_id=f"commit{index}", message=f"message {index}") for index in range(5)
     ]
 
-    result = do_list_repo_commits("owner/repo", limit=2, offset=2)
+    result = do_list_repo_commits(handle, "owner/repo", limit=2, offset=2)
 
     assert [item["commit_id"] for item in result["items"]] == ["commit2", "commit3"]
     assert result["has_more"] is True
@@ -219,7 +219,7 @@ def test_list_repo_commits_truncates_long_messages(wired) -> None:
     handle = wired()
     handle.api.responses["list_repo_commits"] = [make_commit(message="x" * 5000, title="y" * 5000)]
 
-    result = do_list_repo_commits("owner/repo")
+    result = do_list_repo_commits(handle, "owner/repo")
 
     assert len(result["items"][0]["message"]) == 2000
     assert len(result["items"][0]["title"]) == 2000
@@ -229,7 +229,7 @@ def test_list_repo_commits_forwards_revision(wired) -> None:
     handle = wired()
     handle.api.responses["list_repo_commits"] = []
 
-    do_list_repo_commits("owner/repo", repo_type="space", revision="main")
+    do_list_repo_commits(handle, "owner/repo", repo_type="space", revision="main")
 
     assert handle.api.calls[-1] == (
         "list_repo_commits",
@@ -250,7 +250,7 @@ def test_list_repo_refs_maps_refs(wired) -> None:
         branches=[branch], tags=[tag], pull_requests=None, converts=[]
     )
 
-    result = do_list_repo_refs("owner/repo")
+    result = do_list_repo_refs(handle, "owner/repo")
 
     assert result["branches"] == [
         {"name": "main", "ref": "refs/heads/main", "target_commit": "0123456789abcdef"}
@@ -277,7 +277,7 @@ def test_list_repo_refs_includes_pull_requests(wired) -> None:
         branches=[], tags=[], pull_requests=[pull], converts=[]
     )
 
-    result = do_list_repo_refs("owner/repo", include_pull_requests=True)
+    result = do_list_repo_refs(handle, "owner/repo", include_pull_requests=True)
 
     assert result["pull_requests"][0]["ref"] == "refs/pr/1"
     assert handle.api.calls[-1][1]["include_pull_requests"] is True
@@ -298,7 +298,7 @@ def test_list_repo_refs_paginates_each_list(wired) -> None:
     handle = wired()
     handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
 
-    result = do_list_repo_refs("owner/repo", include_pull_requests=True, limit=2, offset=2)
+    result = do_list_repo_refs(handle, "owner/repo", include_pull_requests=True, limit=2, offset=2)
 
     assert [ref["name"] for ref in result["branches"]] == ["branch2", "branch3"]
     assert [ref["name"] for ref in result["tags"]] == ["tag2", "tag3"]
@@ -311,7 +311,7 @@ def test_list_repo_refs_last_page_has_no_more(wired) -> None:
     handle = wired()
     handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
 
-    result = do_list_repo_refs("owner/repo", limit=2, offset=4)
+    result = do_list_repo_refs(handle, "owner/repo", limit=2, offset=4)
 
     assert [ref["name"] for ref in result["branches"]] == ["branch4"]
     assert [ref["name"] for ref in result["tags"]] == ["tag4"]
@@ -323,7 +323,7 @@ def test_list_repo_refs_has_more_when_only_one_list_extends(wired) -> None:
     handle = wired()
     handle.api.responses["list_repo_refs"] = _refs_response(1, 5, 0)
 
-    result = do_list_repo_refs("owner/repo", limit=2, offset=0)
+    result = do_list_repo_refs(handle, "owner/repo", limit=2, offset=0)
 
     assert [ref["name"] for ref in result["branches"]] == ["branch0"]
     assert [ref["name"] for ref in result["tags"]] == ["tag0", "tag1"]
@@ -336,7 +336,7 @@ def test_list_repo_refs_limit_is_clamped_to_max_items(wired) -> None:
     handle = wired(max_items=2)
     handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
 
-    result = do_list_repo_refs("owner/repo", limit=50)
+    result = do_list_repo_refs(handle, "owner/repo", limit=50)
 
     assert len(result["branches"]) == 2
     assert len(result["tags"]) == 2
@@ -351,7 +351,7 @@ def test_list_repo_refs_rejects_invalid_paging(wired, limit: Any, offset: Any) -
     handle.api.responses["list_repo_refs"] = _refs_response(1, 1, 1)
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_list_repo_refs("owner/repo", limit=limit, offset=offset)
+        do_list_repo_refs(handle, "owner/repo", limit=limit, offset=offset)
 
     assert caught.value.code == "INVALID_INPUT"
     assert handle.api.calls == []
@@ -359,6 +359,7 @@ def test_list_repo_refs_rejects_invalid_paging(wired, limit: Any, offset: Any) -
 
 def test_list_repo_refs_tool_delegates_paging(wired) -> None:
     handle = wired()
+    runtime.set_client(handle)
     handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
 
     result = list_repo_refs("owner/repo", limit=2, offset=4)

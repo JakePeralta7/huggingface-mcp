@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import re
 from pathlib import Path
@@ -288,6 +289,49 @@ def test_only_client_imports_the_hub() -> None:
         if _HUB_IMPORT.search(path.read_text(encoding="utf-8"))
     }
     assert importers == {"client.py"}, importers
+
+
+TOOL_TO_DO = {
+    "whoami": "do_whoami",
+    "get_user": "do_get_user",
+    "list_org_members": "do_list_org_members",
+    "search_models": "do_search_models",
+    "get_model": "do_get_model",
+    "search_datasets": "do_search_datasets",
+    "get_dataset": "do_get_dataset",
+    "search_spaces": "do_search_spaces",
+    "get_space": "do_get_space",
+    "list_repo_files": "do_list_repo_files",
+    "read_repo_file": "do_read_repo_file",
+    "list_repo_commits": "do_list_repo_commits",
+    "list_repo_refs": "do_list_repo_refs",
+    "list_collections": "do_list_collections",
+    "get_collection": "do_get_collection",
+    "list_dataset_splits": "do_list_dataset_splits",
+    "get_dataset_rows": "do_get_dataset_rows",
+    "get_dataset_statistics": "do_get_dataset_statistics",
+}
+
+
+def test_do_layer_is_client_first_for_every_tool() -> None:
+    assert set(TOOL_TO_DO) == EXPECTED_TOOLS
+    found: dict[str, ast.FunctionDef] = {}
+    for path in (SRC / "helpers").glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("do_"):
+                found[node.name] = node
+    assert set(found) == set(TOOL_TO_DO.values())
+    for do_name in TOOL_TO_DO.values():
+        node = found[do_name]
+        assert node.args.args and node.args.args[0].arg == "client", do_name
+        for sub in ast.walk(node):
+            called = (
+                sub.func.attr
+                if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute)
+                else None
+            )
+            assert called != "get_client", f"{do_name} pulls the global client"
 
 
 def test_helpers_do_not_read_the_environment() -> None:

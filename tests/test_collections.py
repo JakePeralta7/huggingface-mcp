@@ -18,9 +18,7 @@ from tests.fakes import make_collection, make_collection_item, make_handle
 @pytest.fixture
 def wired():
     def wire(**settings: Any):
-        handle = make_handle(**settings)
-        runtime.set_client(handle)
-        return handle
+        return make_handle(**settings)
 
     yield wire
     runtime.set_client(None)
@@ -75,7 +73,7 @@ def test_list_collections_maps_summaries(wired) -> None:
         make_collection(slug="owner/second", title="Second", items=[]),
     ]
 
-    result = do_list_collections(limit=10)
+    result = do_list_collections(handle, limit=10)
 
     assert result["items"] == [
         {"slug": "owner/first", "title": "First", "owner": "owner", "items_count": 2},
@@ -91,7 +89,7 @@ def test_list_collections_forwards_owner_and_item(wired) -> None:
     handle = wired()
     handle.api.responses["list_collections"] = []
 
-    do_list_collections(owner="owner", item="model:owner/repo", limit=5)
+    do_list_collections(handle, owner="owner", item="model:owner/repo", limit=5)
 
     assert handle.api.calls[-1] == (
         "list_collections",
@@ -105,7 +103,7 @@ def test_list_collections_paginates(wired) -> None:
         make_collection(slug=f"owner/coll{index}") for index in range(5)
     ]
 
-    result = do_list_collections(limit=2, offset=2)
+    result = do_list_collections(handle, limit=2, offset=2)
 
     assert [item["slug"] for item in result["items"]] == ["owner/coll2", "owner/coll3"]
     assert result["has_more"] is True
@@ -119,17 +117,17 @@ def test_list_collections_limit_is_clamped(wired) -> None:
         make_collection(slug=f"owner/coll{index}") for index in range(5)
     ]
 
-    result = do_list_collections(limit=50)
+    result = do_list_collections(handle, limit=50)
 
     assert len(result["items"]) == 2
     assert handle.api.calls[-1] == ("list_collections", {"limit": 3})
 
 
 def test_list_collections_rejects_invalid_owner(wired) -> None:
-    wired()
+    handle = wired()
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_list_collections(owner="bad owner")
+        do_list_collections(handle, owner="bad owner")
 
     assert caught.value.code == "INVALID_INPUT"
 
@@ -150,7 +148,7 @@ def test_get_collection_maps_details(wired) -> None:
         ]
     )
 
-    result = do_get_collection("owner/my-collection")
+    result = do_get_collection(handle, "owner/my-collection")
 
     assert result["slug"] == "owner/my-collection"
     assert result["title"] == "My Collection"
@@ -170,16 +168,17 @@ def test_get_collection_maps_details(wired) -> None:
 
 
 def test_get_collection_rejects_invalid_slug(wired) -> None:
-    wired()
+    handle = wired()
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_collection("not-a-slug")
+        do_get_collection(handle, "not-a-slug")
 
     assert caught.value.code == "INVALID_INPUT"
 
 
 def test_get_collection_tool_delegates(wired) -> None:
     handle = wired()
+    runtime.set_client(handle)
     handle.api.responses["get_collection"] = make_collection()
 
     assert get_collection("owner/my-collection")["slug"] == "owner/my-collection"

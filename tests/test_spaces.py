@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from huggingface_mcp import runtime
-from huggingface_mcp.helpers.spaces import do_search_spaces, get_space, search_spaces
+from huggingface_mcp.helpers.spaces import do_get_space, do_search_spaces, get_space, search_spaces
 from huggingface_mcp.runtime import HuggingfaceMcpError
 from tests.fakes import make_handle, make_info
 
@@ -14,9 +14,7 @@ from tests.fakes import make_handle, make_info
 @pytest.fixture
 def wired():
     def wire(**settings: Any):
-        handle = make_handle(**settings)
-        runtime.set_client(handle)
-        return handle
+        return make_handle(**settings)
 
     yield wire
     runtime.set_client(None)
@@ -29,7 +27,7 @@ def test_search_spaces_maps_summaries(wired) -> None:
         make_info(id="other/space", sdk="docker", downloads=None, likes=float("nan")),
     ]
 
-    result = do_search_spaces(limit=10)
+    result = do_search_spaces(handle, limit=10)
 
     assert [item["id"] for item in result["items"]] == ["owner/space", "other/space"]
     assert result["returned_count"] == 2
@@ -50,7 +48,7 @@ def test_search_spaces_paginates(wired) -> None:
         make_info(id=f"owner/space{index}") for index in range(5)
     ]
 
-    result = do_search_spaces(limit=2, offset=2)
+    result = do_search_spaces(handle, limit=2, offset=2)
 
     assert [item["id"] for item in result["items"]] == [
         "owner/space2",
@@ -67,7 +65,7 @@ def test_search_spaces_limit_is_clamped_to_max_items(wired) -> None:
         make_info(id=f"owner/space{index}") for index in range(5)
     ]
 
-    result = do_search_spaces(limit=50)
+    result = do_search_spaces(handle, limit=50)
 
     assert len(result["items"]) == 2
     assert result["has_more"] is True
@@ -79,6 +77,7 @@ def test_search_spaces_forwards_filters(wired) -> None:
     handle.api.responses["list_spaces"] = []
 
     do_search_spaces(
+        handle,
         query="image",
         author="owner",
         filter=["gradio"],
@@ -101,6 +100,7 @@ def test_search_spaces_forwards_filters(wired) -> None:
 
 def test_search_spaces_tool_delegates(wired) -> None:
     handle = wired()
+    runtime.set_client(handle)
     handle.api.responses["list_spaces"] = [make_info(id="owner/space")]
 
     result = search_spaces(query="image", limit=5)
@@ -117,7 +117,7 @@ def test_get_space_maps_runtime(wired) -> None:
         siblings=[object(), object(), object()],
     )
 
-    result = get_space("owner/space")
+    result = do_get_space(handle, "owner/space")
 
     assert handle.api.calls[-1] == ("space_info", {"repo_id": "owner/space"})
     assert result["stage"] == "RUNNING"
@@ -131,7 +131,7 @@ def test_get_space_absent_runtime_and_card_data(wired) -> None:
     handle = wired()
     handle.api.responses["space_info"] = make_info(runtime=None, card_data=None)
 
-    result = get_space("owner/space")
+    result = do_get_space(handle, "owner/space")
 
     assert result["stage"] is None
     assert result["hardware"] is None
@@ -142,7 +142,7 @@ def test_get_space_forwards_revision(wired) -> None:
     handle = wired()
     handle.api.responses["space_info"] = make_info()
 
-    get_space("owner/space", "refs/pr/2")
+    do_get_space(handle, "owner/space", "refs/pr/2")
 
     assert handle.api.calls[-1] == (
         "space_info",
@@ -151,9 +151,20 @@ def test_get_space_forwards_revision(wired) -> None:
 
 
 def test_get_space_rejects_invalid_repo_id(wired) -> None:
-    wired()
+    handle = wired()
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        get_space("bad repo id")
+        do_get_space(handle, "bad repo id")
 
     assert caught.value.code == "INVALID_INPUT"
+
+
+def test_get_space_tool_delegates(wired) -> None:
+    handle = wired()
+    runtime.set_client(handle)
+    handle.api.responses["space_info"] = make_info(id="owner/space")
+
+    result = get_space("owner/space")
+
+    assert result["id"] == "owner/space"
+    assert handle.api.calls[-1] == ("space_info", {"repo_id": "owner/space"})

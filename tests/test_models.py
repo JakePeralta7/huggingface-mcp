@@ -15,7 +15,7 @@ from huggingface_mcp.client import (
     validate_repo_id,
     validate_revision,
 )
-from huggingface_mcp.helpers.models import do_search_models, get_model, search_models
+from huggingface_mcp.helpers.models import do_get_model, do_search_models, get_model, search_models
 from huggingface_mcp.runtime import HuggingfaceMcpError
 from tests.fakes import FakeHfApi, make_handle, make_info
 
@@ -23,9 +23,7 @@ from tests.fakes import FakeHfApi, make_handle, make_info
 @pytest.fixture
 def wired():
     def wire(**settings: Any):
-        handle = make_handle(**settings)
-        runtime.set_client(handle)
-        return handle
+        return make_handle(**settings)
 
     yield wire
     runtime.set_client(None)
@@ -120,7 +118,7 @@ def test_search_models_maps_summaries(wired) -> None:
         make_info(id="other/repo", downloads=float("inf")),
     ]
 
-    result = do_search_models(limit=10)
+    result = do_search_models(handle, limit=10)
 
     assert [item["id"] for item in result["items"]] == ["owner/repo", "other/repo"]
     assert result["returned_count"] == 2
@@ -140,7 +138,7 @@ def test_search_models_paginates(wired) -> None:
     handle = wired()
     handle.api.responses["list_models"] = [make_info(id=f"owner/repo{index}") for index in range(5)]
 
-    result = do_search_models(limit=2, offset=2)
+    result = do_search_models(handle, limit=2, offset=2)
 
     assert [item["id"] for item in result["items"]] == [
         "owner/repo2",
@@ -156,7 +154,7 @@ def test_search_models_last_page_has_no_more(wired) -> None:
     handle = wired()
     handle.api.responses["list_models"] = [make_info(id=f"owner/repo{index}") for index in range(5)]
 
-    result = do_search_models(limit=2, offset=4)
+    result = do_search_models(handle, limit=2, offset=4)
 
     assert result["has_more"] is False
     assert result["next_offset"] is None
@@ -167,7 +165,7 @@ def test_search_models_limit_is_clamped_to_max_items(wired) -> None:
     handle = wired(max_items=2)
     handle.api.responses["list_models"] = [make_info(id=f"owner/repo{index}") for index in range(5)]
 
-    result = do_search_models(limit=50)
+    result = do_search_models(handle, limit=50)
 
     assert len(result["items"]) == 2
     assert result["has_more"] is True
@@ -179,6 +177,7 @@ def test_search_models_forwards_filters(wired) -> None:
     handle.api.responses["list_models"] = []
 
     do_search_models(
+        handle,
         query="bert",
         author="google",
         filter=["pytorch", "text-classification"],
@@ -203,7 +202,7 @@ def test_search_models_omits_none_filters(wired) -> None:
     handle = wired()
     handle.api.responses["list_models"] = []
 
-    do_search_models()
+    do_search_models(handle)
 
     assert handle.api.calls[-1] == ("list_models", {"limit": 21})
 
@@ -212,7 +211,7 @@ def test_search_models_drops_unsupported_direction(wired) -> None:
     handle = wired()
     handle.api.responses["list_models"] = []
 
-    do_search_models(direction="asc")
+    do_search_models(handle, direction="asc")
 
     assert "direction" not in handle.api.calls[-1][1]
 
@@ -226,11 +225,7 @@ class DirectionAwareApi(FakeHfApi):
 
 def test_search_models_maps_direction_when_supported() -> None:
     api = DirectionAwareApi(responses={"list_models": []})
-    runtime.set_client(make_handle(api=api))
-    try:
-        do_search_models(direction="desc")
-    finally:
-        runtime.set_client(None)
+    do_search_models(make_handle(api=api), direction="desc")
 
     assert api.calls[-1][1]["direction"] == -1
 
@@ -239,13 +234,14 @@ def test_search_models_caps_tags(wired) -> None:
     handle = wired()
     handle.api.responses["list_models"] = [make_info(tags=[f"tag{index}" for index in range(150)])]
 
-    result = do_search_models()
+    result = do_search_models(handle)
 
     assert len(result["items"][0]["tags"]) == 100
 
 
 def test_search_models_tool_delegates(wired) -> None:
     handle = wired()
+    runtime.set_client(handle)
     handle.api.responses["list_models"] = [make_info()]
 
     result = search_models(query="gpt2", limit=5)
@@ -265,7 +261,7 @@ def test_get_model_maps_details(wired) -> None:
         card_data={"license": "mit"}, siblings=[object(), object()]
     )
 
-    result = get_model("owner/repo")
+    result = do_get_model(handle, "owner/repo")
 
     assert handle.api.calls[-1] == ("model_info", {"repo_id": "owner/repo"})
     assert result["card_data"] == {"license": "mit"}
@@ -278,7 +274,7 @@ def test_get_model_forwards_revision(wired) -> None:
     handle = wired()
     handle.api.responses["model_info"] = make_info()
 
-    get_model("owner/repo", "refs/pr/1")
+    do_get_model(handle, "owner/repo", "refs/pr/1")
 
     assert handle.api.calls[-1] == (
         "model_info",
@@ -294,7 +290,7 @@ def test_get_model_maps_card_data_object(wired) -> None:
     handle = wired()
     handle.api.responses["model_info"] = make_info(card_data=Card())
 
-    result = get_model("owner/repo")
+    result = do_get_model(handle, "owner/repo")
 
     assert result["card_data"] == {"license": "apache-2.0", "metrics": [None]}
 
@@ -303,7 +299,7 @@ def test_get_model_absent_card_data_is_empty(wired) -> None:
     handle = wired()
     handle.api.responses["model_info"] = make_info(card_data=None, siblings=None)
 
-    result = get_model("owner/repo")
+    result = do_get_model(handle, "owner/repo")
 
     assert result["card_data"] == {}
     assert result["files_count"] is None
@@ -313,22 +309,33 @@ def test_get_model_uses_configured_endpoint(wired) -> None:
     handle = wired(endpoint="https://hub.example.com")
     handle.api.responses["model_info"] = make_info()
 
-    assert get_model("owner/repo")["url"] == "https://hub.example.com/owner/repo"
+    assert do_get_model(handle, "owner/repo")["url"] == "https://hub.example.com/owner/repo"
 
 
 def test_get_model_rejects_invalid_repo_id(wired) -> None:
-    wired()
+    handle = wired()
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        get_model("bad repo id")
+        do_get_model(handle, "bad repo id")
 
     assert caught.value.code == "INVALID_INPUT"
 
 
 def test_get_model_rejects_invalid_revision(wired) -> None:
-    wired()
+    handle = wired()
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        get_model("owner/repo", "../main")
+        do_get_model(handle, "owner/repo", "../main")
 
     assert caught.value.code == "INVALID_INPUT"
+
+
+def test_get_model_tool_delegates(wired) -> None:
+    handle = wired()
+    runtime.set_client(handle)
+    handle.api.responses["model_info"] = make_info(card_data={"license": "mit"})
+
+    result = get_model("owner/repo")
+
+    assert result["card_data"] == {"license": "mit"}
+    assert handle.api.calls[-1] == ("model_info", {"repo_id": "owner/repo"})

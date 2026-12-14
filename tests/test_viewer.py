@@ -21,7 +21,6 @@ def wired():
     def wire(**settings: Any):
         http = settings.pop("http", None)
         handle = make_handle(http=http if http is not None else FakeHttp(), **settings)
-        runtime.set_client(handle)
         return handle
 
     yield wire
@@ -65,7 +64,6 @@ def test_viewer_get_sends_bearer_only_with_token(wired) -> None:
 
 def test_viewer_get_raises_viewer_error(wired) -> None:
     handle = wired(http=_http_with({"error": "dataset not found"}, status_code=404))
-    runtime.set_client(handle)
 
     with pytest.raises(ViewerError) as caught:
         _viewer_get(handle, "splits", {"dataset": "owner/repo"})
@@ -93,7 +91,7 @@ def test_list_dataset_splits_maps_payload(wired) -> None:
         )
     )
 
-    result = do_list_dataset_splits("nyu-mll/glue")
+    result = do_list_dataset_splits(handle, "nyu-mll/glue")
 
     assert result["dataset"] == "nyu-mll/glue"
     assert result["splits"] == [
@@ -109,10 +107,10 @@ def test_list_dataset_splits_maps_payload(wired) -> None:
 
 
 def test_list_dataset_splits_maps_error_status(wired) -> None:
-    wired(http=_http_with({"error": "nope"}, status_code=429))
+    handle = wired(http=_http_with({"error": "nope"}, status_code=429))
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_list_dataset_splits("owner/repo")
+        do_list_dataset_splits(handle, "owner/repo")
 
     assert caught.value.code == "RATE_LIMITED"
 
@@ -121,7 +119,7 @@ def test_list_dataset_splits_rejects_invalid_repo_id(wired) -> None:
     handle = wired(http=_http_with({}))
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_list_dataset_splits("bad repo id")
+        do_list_dataset_splits(handle, "bad repo id")
 
     assert caught.value.code == "INVALID_INPUT"
     assert handle.http.calls == []
@@ -149,7 +147,7 @@ def test_get_dataset_rows_maps_and_clamps_length(wired) -> None:
         )
     )
 
-    result = do_get_dataset_rows("nyu-mll/glue", "cola", "train", offset=5, length=500)
+    result = do_get_dataset_rows(handle, "nyu-mll/glue", "cola", "train", offset=5, length=500)
 
     assert result["dataset"] == "nyu-mll/glue"
     assert result["config"] == "cola"
@@ -176,16 +174,16 @@ def test_get_dataset_rows_maps_and_clamps_length(wired) -> None:
 def test_get_dataset_rows_respects_max_items_cap(wired) -> None:
     handle = wired(http=_http_with({"features": [], "rows": []}), max_items=30)
 
-    do_get_dataset_rows("owner/repo", "cfg", "train", length=500)
+    do_get_dataset_rows(handle, "owner/repo", "cfg", "train", length=500)
 
     assert handle.http.calls[-1]["params"]["length"] == 30
 
 
 def test_get_dataset_rows_error_maps_to_not_found(wired) -> None:
-    wired(http=_http_with({"error": "split not found"}, status_code=404))
+    handle = wired(http=_http_with({"error": "split not found"}, status_code=404))
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_dataset_rows("owner/repo", "cfg", "train")
+        do_get_dataset_rows(handle, "owner/repo", "cfg", "train")
 
     assert caught.value.code == "NOT_FOUND"
 
@@ -206,14 +204,15 @@ def test_get_dataset_rows_rejects_bad_args(
     handle = wired(http=_http_with({}))
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_dataset_rows("owner/repo", config, split, offset=offset, length=length)
+        do_get_dataset_rows(handle, "owner/repo", config, split, offset=offset, length=length)
 
     assert caught.value.code == "INVALID_INPUT"
     assert handle.http.calls == []
 
 
 def test_get_dataset_rows_tool_delegates(wired) -> None:
-    wired(http=_http_with({"features": [], "rows": [], "num_rows_total": 0}))
+    handle = wired(http=_http_with({"features": [], "rows": [], "num_rows_total": 0}))
+    runtime.set_client(handle)
 
     result = get_dataset_rows("owner/repo", "cfg", "train", length=5)
 
@@ -242,7 +241,7 @@ def test_get_dataset_statistics_maps_payload(wired) -> None:
         )
     )
 
-    result = do_get_dataset_statistics("nyu-mll/glue", "cola", "train")
+    result = do_get_dataset_statistics(handle, "nyu-mll/glue", "cola", "train")
 
     assert result["dataset"] == "nyu-mll/glue"
     assert result["config"] == "cola"

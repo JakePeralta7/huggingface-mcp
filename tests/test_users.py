@@ -19,9 +19,7 @@ from tests.fakes import make_handle, make_user
 @pytest.fixture
 def wired():
     def wire(**settings: Any):
-        handle = make_handle(**settings)
-        runtime.set_client(handle)
-        return handle
+        return make_handle(**settings)
 
     yield wire
     runtime.set_client(None)
@@ -59,7 +57,7 @@ def test_validate_account_uses_calling_name() -> None:
 def test_whoami_without_token_is_anonymous(wired) -> None:
     handle = wired()
 
-    result = do_whoami()
+    result = do_whoami(handle)
 
     assert result == {
         "authenticated": False,
@@ -92,7 +90,7 @@ def test_whoami_with_token_strips_auth(wired) -> None:
         "extra": "ignored",
     }
 
-    result = do_whoami()
+    result = do_whoami(handle)
 
     assert result["authenticated"] is True
     assert result["name"] == "owner"
@@ -108,7 +106,8 @@ def test_whoami_with_token_strips_auth(wired) -> None:
 
 
 def test_whoami_tool_delegates(wired) -> None:
-    wired()
+    handle = wired()
+    runtime.set_client(handle)
     assert whoami()["authenticated"] is False
 
 
@@ -121,7 +120,7 @@ def test_get_user_maps_overview(wired) -> None:
     handle = wired()
     handle.api.responses["get_user_overview"] = make_user()
 
-    result = do_get_user("owner")
+    result = do_get_user(handle, "owner")
 
     assert result["username"] == "owner"
     assert result["fullname"] == "Owner User"
@@ -139,10 +138,10 @@ def test_get_user_maps_overview(wired) -> None:
 
 @pytest.mark.parametrize("username", ["", "bad name", "../etc", "a/b"])
 def test_get_user_rejects_invalid_username(wired, username: str) -> None:
-    wired()
+    handle = wired()
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_user(username)
+        do_get_user(handle, username)
 
     assert caught.value.code == "INVALID_INPUT"
 
@@ -158,7 +157,7 @@ def test_list_org_members_maps_and_paginates(wired) -> None:
         make_user(username=f"user{index}") for index in range(5)
     ]
 
-    result = do_list_org_members("example-org", limit=2, offset=2)
+    result = do_list_org_members(handle, "example-org", limit=2, offset=2)
 
     assert [item["username"] for item in result["items"]] == ["user2", "user3"]
     assert result["returned_count"] == 2
@@ -176,16 +175,16 @@ def test_list_org_members_limit_is_clamped(wired) -> None:
         make_user(username=f"user{index}") for index in range(5)
     ]
 
-    result = do_list_org_members("example-org", limit=50)
+    result = do_list_org_members(handle, "example-org", limit=50)
 
     assert len(result["items"]) == 2
     assert result["has_more"] is True
 
 
 def test_list_org_members_rejects_invalid_organization(wired) -> None:
-    wired()
+    handle = wired()
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_list_org_members("bad org")
+        do_list_org_members(handle, "bad org")
 
     assert caught.value.code == "INVALID_INPUT"
