@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from huggingface_mcp import client, runtime
+from huggingface_mcp import client as hf_client
+from huggingface_mcp import runtime
+from huggingface_mcp.client import ClientHandle
 from huggingface_mcp.results import (
     OrgMembersResult,
     UserOverviewResult,
@@ -12,11 +14,10 @@ from huggingface_mcp.schema import Limit, Offset, Organization, Username
 
 
 @runtime.hf_errors
-def do_whoami() -> WhoAmIResult:
+def do_whoami(client: ClientHandle) -> WhoAmIResult:
     """Return the configured identity without calling the Hub when anonymous."""
-    handle = runtime.get_client()
     request_id = runtime.get_correlation_id() or ""
-    if not handle.settings.token:
+    if not client.settings.token:
         return {
             "authenticated": False,
             "name": None,
@@ -25,7 +26,7 @@ def do_whoami() -> WhoAmIResult:
             "orgs": [],
             "request_id": request_id,
         }
-    fields = client.whoami_fields(client.whoami(handle))
+    fields = hf_client.whoami_fields(hf_client.whoami(client))
     return {
         "authenticated": True,
         "name": fields["name"],
@@ -39,16 +40,17 @@ def do_whoami() -> WhoAmIResult:
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)
 def whoami() -> WhoAmIResult:
     """Report the configured Hub identity, or anonymous when no token is set."""
-    return do_whoami()
+    return do_whoami(runtime.get_client())
 
 
 @runtime.hf_errors
-def do_get_user(username: str) -> UserOverviewResult:
+def do_get_user(client: ClientHandle, username: str) -> UserOverviewResult:
     """Return the public overview for one Hub user."""
-    handle = runtime.get_client()
-    info = client.get_user_overview(handle, client.validate_account(username, name="username"))
+    info = hf_client.get_user_overview(
+        client, hf_client.validate_account(username, name="username")
+    )
     return UserOverviewResult(
-        **client.user_overview(info),
+        **hf_client.user_overview(info),
         request_id=runtime.get_correlation_id() or "",
     )
 
@@ -56,19 +58,20 @@ def do_get_user(username: str) -> UserOverviewResult:
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)
 def get_user(username: Username) -> UserOverviewResult:
     """Fetch the public overview of a Hugging Face user."""
-    return do_get_user(username)
+    return do_get_user(runtime.get_client(), username)
 
 
 @runtime.hf_errors
-def do_list_org_members(organization: str, limit: int = 20, offset: int = 0) -> OrgMembersResult:
+def do_list_org_members(
+    client: ClientHandle, organization: str, limit: int = 20, offset: int = 0
+) -> OrgMembersResult:
     """Return one page of organization members, paginating locally."""
-    handle = runtime.get_client()
-    organization = client.validate_account(organization, name="organization")
-    limit, offset = client.validate_page(limit, offset, handle.settings.max_items)
-    members = client.list_organization_members(handle, organization)
-    items, has_more = client.page(members, limit, offset)
+    organization = hf_client.validate_account(organization, name="organization")
+    limit, offset = hf_client.validate_page(limit, offset, client.settings.max_items)
+    members = hf_client.list_organization_members(client, organization)
+    items, has_more = hf_client.page(members, limit, offset)
     return {
-        "items": [client.user_overview(info) for info in items],
+        "items": [hf_client.user_overview(info) for info in items],
         "returned_count": len(items),
         "has_more": has_more,
         "next_offset": offset + len(items) if has_more else None,
@@ -81,4 +84,4 @@ def list_org_members(
     organization: Organization, limit: Limit = 20, offset: Offset = 0
 ) -> OrgMembersResult:
     """List members of a Hugging Face organization."""
-    return do_list_org_members(organization, limit, offset)
+    return do_list_org_members(runtime.get_client(), organization, limit, offset)

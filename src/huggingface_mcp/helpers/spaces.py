@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from huggingface_mcp import client, runtime
+from huggingface_mcp import client as hf_client
+from huggingface_mcp import runtime
+from huggingface_mcp.client import ClientHandle
 from huggingface_mcp.results import SpaceDetailsResult, SpaceSearchResult
 from huggingface_mcp.schema import (
     AuthorFilter,
@@ -19,6 +21,7 @@ from huggingface_mcp.schema import (
 
 @runtime.hf_errors
 def do_search_spaces(
+    client: ClientHandle,
     query: str | None = None,
     author: str | None = None,
     filter: list[str] | None = None,
@@ -28,10 +31,9 @@ def do_search_spaces(
     offset: int = 0,
 ) -> SpaceSearchResult:
     """Return one page of curated Space summaries."""
-    handle = runtime.get_client()
-    limit, offset = client.validate_page(limit, offset, handle.settings.max_items)
-    infos = client.search_spaces(
-        handle,
+    limit, offset = hf_client.validate_page(limit, offset, client.settings.max_items)
+    infos = hf_client.search_spaces(
+        client,
         search=query,
         author=author,
         filter=filter,
@@ -40,9 +42,9 @@ def do_search_spaces(
         limit=limit,
         offset=offset,
     )
-    items, has_more = client.page(infos, limit, offset)
+    items, has_more = hf_client.page(infos, limit, offset)
     return {
-        "items": [client.space_summary(info, handle.settings) for info in items],
+        "items": [hf_client.space_summary(info, client.settings) for info in items],
         "returned_count": len(items),
         "has_more": has_more,
         "next_offset": offset + len(items) if has_more else None,
@@ -61,20 +63,28 @@ def search_spaces(
     offset: Offset = 0,
 ) -> SpaceSearchResult:
     """Search Hugging Face Spaces by text, author, tags and sort order."""
-    return do_search_spaces(query, author, filter, sort, direction, limit, offset)
+    return do_search_spaces(
+        runtime.get_client(), query, author, filter, sort, direction, limit, offset
+    )
+
+
+@runtime.hf_errors
+def do_get_space(
+    client: ClientHandle, repo_id: str, revision: str | None = None
+) -> SpaceDetailsResult:
+    """Return curated details for one Space."""
+    info = hf_client.get_space_info(
+        client,
+        hf_client.validate_repo_id(repo_id),
+        hf_client.validate_revision(revision),
+    )
+    return SpaceDetailsResult(
+        **hf_client.space_details(info, client.settings),
+        request_id=runtime.get_correlation_id() or "",
+    )
 
 
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)
-@runtime.hf_errors
 def get_space(repo_id: RepoId, revision: Revision | None = None) -> SpaceDetailsResult:
     """Fetch curated details for one Hugging Face Space."""
-    handle = runtime.get_client()
-    info = client.get_space_info(
-        handle,
-        client.validate_repo_id(repo_id),
-        client.validate_revision(revision),
-    )
-    return SpaceDetailsResult(
-        **client.space_details(info, handle.settings),
-        request_id=runtime.get_correlation_id() or "",
-    )
+    return do_get_space(runtime.get_client(), repo_id, revision)
