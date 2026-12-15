@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## Purpose
+
+An MCP server (stdio) for the Hugging Face Hub (read-only search and repository, file, user, collection and dataset-viewer tools). The repository is a required argument on every repository-scoped tool call; see `README.md`.
+
 ## Commands and verification tiers
 
 - Install: `uv sync --group dev` (Python >= 3.14; creates `.venv`).
