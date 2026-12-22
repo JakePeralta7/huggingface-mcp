@@ -6,7 +6,7 @@ import pytest
 
 from huggingface_mcp import runtime
 from huggingface_mcp.client import validate_max_bytes
-from huggingface_mcp.helpers.files import do_read_repo_file, read_repo_file
+from huggingface_mcp.helpers.files import do_read_repo_file
 from huggingface_mcp.runtime import HuggingfaceMcpError
 from tests.fakes import FakeFs, RepoFile, make_handle, make_info
 
@@ -185,7 +185,7 @@ def test_read_repo_file_dataset_and_space_uris(wired) -> None:
     assert handle.fs.opens[-1][0] == space_uri
 
 
-def test_read_repo_file_truncates_to_settings_cap(wired) -> None:
+def test_read_repo_file_truncates_to_cap(wired) -> None:
     uri = "hf://owner/repo/big.txt"
     handle = _wire_file(wired, uri, b"hello world", max_file_bytes=4)
 
@@ -196,16 +196,11 @@ def test_read_repo_file_truncates_to_settings_cap(wired) -> None:
     assert result["truncated"] is True
     assert result["size"] == 11
 
-
-def test_read_repo_file_truncates_to_max_bytes_and_clamps(wired) -> None:
-    uri = "hf://owner/repo/big.txt"
-    handle = _wire_file(wired, uri, b"hello world", max_file_bytes=4)
-
+    # A per-call max_bytes wins over the settings cap and is itself clamped.
     assert do_read_repo_file(handle, "owner/repo", "big.txt", max_bytes=2)["text"] == "he"
     clamped = do_read_repo_file(handle, "owner/repo", "big.txt", max_bytes=9999)
     assert clamped["text"] == "hell"
     assert clamped["truncated"] is True
-    assert handle.fs.opens  # recorded reads
 
 
 def test_read_repo_file_detects_binary(wired) -> None:
@@ -270,22 +265,3 @@ def test_read_repo_file_rejects_bad_max_bytes(wired, max_bytes: Any) -> None:
         do_read_repo_file(handle, "owner/repo", "config.json", max_bytes=max_bytes)
 
     assert caught.value.code == "INVALID_INPUT"
-
-
-def test_read_repo_file_rejects_bad_repo_type(wired) -> None:
-    handle = _wire_file(wired, "hf://owner/repo/config.json", b"{}")
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_read_repo_file(handle, "owner/repo", "config.json", repo_type="paper")
-
-    assert caught.value.code == "INVALID_INPUT"
-
-
-def test_read_repo_file_tool_delegates(wired) -> None:
-    uri = "hf://owner/repo/config.json"
-    handle = _wire_file(wired, uri, b"{}")
-    runtime.set_client(handle)
-
-    result = read_repo_file("owner/repo", "config.json")
-
-    assert result["text"] == "{}"

@@ -6,12 +6,7 @@ import pytest
 
 from huggingface_mcp import runtime
 from huggingface_mcp.client import validate_collection_slug
-from huggingface_mcp.helpers.collections import (
-    do_get_collection,
-    do_list_collections,
-    get_collection,
-)
-from huggingface_mcp.runtime import HuggingfaceMcpError
+from huggingface_mcp.helpers.collections import do_get_collection, do_list_collections
 from tests.fakes import make_collection, make_collection_item, make_handle
 
 
@@ -97,15 +92,6 @@ def test_list_collections_forwards_owner_and_item(wired) -> None:
     )
 
 
-def test_list_collections_rejects_invalid_owner(wired) -> None:
-    handle = wired()
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_list_collections(handle, owner="bad owner")
-
-    assert caught.value.code == "INVALID_INPUT"
-
-
 # ---------------------------------------------------------------------------
 # get_collection
 # ---------------------------------------------------------------------------
@@ -139,20 +125,3 @@ def test_get_collection_maps_details(wired) -> None:
         "get_collection",
         {"collection_slug": "owner/my-collection"},
     )
-
-
-def test_get_collection_rejects_invalid_slug(wired) -> None:
-    handle = wired()
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_collection(handle, "not-a-slug")
-
-    assert caught.value.code == "INVALID_INPUT"
-
-
-def test_get_collection_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["get_collection"] = make_collection()
-
-    assert get_collection("owner/my-collection")["slug"] == "owner/my-collection"

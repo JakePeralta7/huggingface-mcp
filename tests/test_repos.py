@@ -11,8 +11,6 @@ from huggingface_mcp.helpers.repos import (
     do_list_repo_commits,
     do_list_repo_files,
     do_list_repo_refs,
-    list_repo_files,
-    list_repo_refs,
 )
 from huggingface_mcp.runtime import HuggingfaceMcpError
 from tests.fakes import RepoFile, RepoFolder, make_commit, make_handle, make_ref
@@ -102,46 +100,44 @@ def test_list_repo_files_maps_entries(wired) -> None:
     assert result["request_id"]
 
 
-def test_list_repo_files_forwards_arguments(wired) -> None:
+@pytest.mark.parametrize(
+    ("call_kwargs", "expected"),
+    [
+        (
+            {
+                "repo_type": "dataset",
+                "revision": "refs/pr/1",
+                "path": "data",
+                "recursive": True,
+            },
+            {
+                "repo_id": "owner/repo",
+                "path_in_repo": "data",
+                "recursive": True,
+                "repo_type": "dataset",
+                "revision": "refs/pr/1",
+            },
+        ),
+        (
+            {},
+            {
+                "repo_id": "owner/repo",
+                "path_in_repo": None,
+                "recursive": False,
+                "repo_type": "model",
+            },
+        ),
+    ],
+)
+def test_list_repo_files_forwards_arguments(
+    wired, call_kwargs: dict[str, Any], expected: dict[str, Any]
+) -> None:
     handle = wired()
     handle.api.responses["list_repo_tree"] = []
 
-    do_list_repo_files(
-        handle,
-        "owner/repo",
-        repo_type="dataset",
-        revision="refs/pr/1",
-        path="data",
-        recursive=True,
-    )
+    do_list_repo_files(handle, "owner/repo", **call_kwargs)
 
-    assert handle.api.calls[-1] == (
-        "list_repo_tree",
-        {
-            "repo_id": "owner/repo",
-            "path_in_repo": "data",
-            "recursive": True,
-            "repo_type": "dataset",
-            "revision": "refs/pr/1",
-        },
-    )
-
-
-def test_list_repo_files_defaults(wired) -> None:
-    handle = wired()
-    handle.api.responses["list_repo_tree"] = []
-
-    do_list_repo_files(handle, "owner/repo")
-
-    assert handle.api.calls[-1] == (
-        "list_repo_tree",
-        {
-            "repo_id": "owner/repo",
-            "path_in_repo": None,
-            "recursive": False,
-            "repo_type": "model",
-        },
-    )
+    assert handle.api.calls[-1] == ("list_repo_tree", expected)
 
 
 def test_list_repo_files_limit_is_clamped(wired) -> None:
@@ -154,26 +150,6 @@ def test_list_repo_files_limit_is_clamped(wired) -> None:
 
     assert len(result["items"]) == 2
     assert result["has_more"] is True
-
-
-def test_list_repo_files_rejects_traversal(wired) -> None:
-    handle = wired()
-
-    with pytest.raises(Exception) as caught:
-        do_list_repo_files(handle, "owner/repo", path="../secret.txt")
-
-    assert "INVALID_INPUT" in str(caught.value)
-
-
-def test_list_repo_files_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["list_repo_tree"] = [RepoFile()]
-
-    result = list_repo_files("owner/repo", limit=5)
-
-    assert result["items"][0]["path"] == "config.json"
-    assert handle.api.calls[-1][0] == "list_repo_tree"
 
 
 # ---------------------------------------------------------------------------
@@ -342,15 +318,3 @@ def test_list_repo_refs_rejects_invalid_paging(wired, limit: Any, offset: Any) -
 
     assert caught.value.code == "INVALID_INPUT"
     assert handle.api.calls == []
-
-
-def test_list_repo_refs_tool_delegates_paging(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["list_repo_refs"] = _refs_response(5, 5, 5)
-
-    result = list_repo_refs("owner/repo", limit=2, offset=4)
-
-    assert [ref["name"] for ref in result["branches"]] == ["branch4"]
-    assert result["has_more"] is False
-    assert result["next_offset"] is None

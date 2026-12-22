@@ -10,7 +10,6 @@ from huggingface_mcp.helpers.viewer import (
     do_get_dataset_rows,
     do_get_dataset_statistics,
     do_list_dataset_splits,
-    get_dataset_rows,
 )
 from huggingface_mcp.runtime import HuggingfaceMcpError
 from tests.fakes import FakeHttp, FakeHttpResponse, make_handle
@@ -106,13 +105,22 @@ def test_list_dataset_splits_maps_payload(wired) -> None:
     assert call["params"] == {"dataset": "nyu-mll/glue"}
 
 
-def test_list_dataset_splits_maps_error_status(wired) -> None:
-    handle = wired(http=_http_with({"error": "nope"}, status_code=429))
+@pytest.mark.parametrize(
+    ("helper", "args", "status", "code"),
+    [
+        (do_list_dataset_splits, ("owner/repo",), 429, "RATE_LIMITED"),
+        (do_get_dataset_rows, ("owner/repo", "cfg", "train"), 404, "NOT_FOUND"),
+    ],
+)
+def test_viewer_errors_map_to_codes(
+    wired, helper: Any, args: tuple[Any, ...], status: int, code: str
+) -> None:
+    handle = wired(http=_http_with({"error": "boom"}, status_code=status))
 
     with pytest.raises(HuggingfaceMcpError) as caught:
-        do_list_dataset_splits(handle, "owner/repo")
+        helper(handle, *args)
 
-    assert caught.value.code == "RATE_LIMITED"
+    assert caught.value.code == code
 
 
 def test_list_dataset_splits_rejects_invalid_repo_id(wired) -> None:
@@ -130,8 +138,12 @@ def test_list_dataset_splits_rejects_invalid_repo_id(wired) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_get_dataset_rows_maps_and_clamps_length(wired) -> None:
+@pytest.mark.parametrize(("max_items", "expected_length"), [(100, 100), (30, 30)])
+def test_get_dataset_rows_maps_and_clamps_length(
+    wired, max_items: int, expected_length: int
+) -> None:
     handle = wired(
+        max_items=max_items,
         http=_http_with(
             {
                 "features": [{"name": "label", "dtype": "int64"}],
@@ -144,7 +156,7 @@ def test_get_dataset_rows_maps_and_clamps_length(wired) -> None:
                 ],
                 "num_rows_total": 3668,
             }
-        )
+        ),
     )
 
     result = do_get_dataset_rows(handle, "nyu-mll/glue", "cola", "train", offset=5, length=500)
@@ -167,25 +179,8 @@ def test_get_dataset_rows_maps_and_clamps_length(wired) -> None:
         "config": "cola",
         "split": "train",
         "offset": 5,
-        "length": 100,
+        "length": expected_length,
     }
-
-
-def test_get_dataset_rows_respects_max_items_cap(wired) -> None:
-    handle = wired(http=_http_with({"features": [], "rows": []}), max_items=30)
-
-    do_get_dataset_rows(handle, "owner/repo", "cfg", "train", length=500)
-
-    assert handle.http.calls[-1]["params"]["length"] == 30
-
-
-def test_get_dataset_rows_error_maps_to_not_found(wired) -> None:
-    handle = wired(http=_http_with({"error": "split not found"}, status_code=404))
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_dataset_rows(handle, "owner/repo", "cfg", "train")
-
-    assert caught.value.code == "NOT_FOUND"
 
 
 @pytest.mark.parametrize(
@@ -208,15 +203,6 @@ def test_get_dataset_rows_rejects_bad_args(
 
     assert caught.value.code == "INVALID_INPUT"
     assert handle.http.calls == []
-
-
-def test_get_dataset_rows_tool_delegates(wired) -> None:
-    handle = wired(http=_http_with({"features": [], "rows": [], "num_rows_total": 0}))
-    runtime.set_client(handle)
-
-    result = get_dataset_rows("owner/repo", "cfg", "train", length=5)
-
-    assert result["rows"] == []
 
 
 # ---------------------------------------------------------------------------

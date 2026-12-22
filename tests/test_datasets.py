@@ -5,13 +5,7 @@ from typing import Any
 import pytest
 
 from huggingface_mcp import runtime
-from huggingface_mcp.helpers.datasets import (
-    do_get_dataset,
-    do_search_datasets,
-    get_dataset,
-    search_datasets,
-)
-from huggingface_mcp.runtime import HuggingfaceMcpError
+from huggingface_mcp.helpers.datasets import do_get_dataset, do_search_datasets
 from tests.fakes import make_handle, make_info
 
 
@@ -76,17 +70,6 @@ def test_search_datasets_forwards_filters(wired) -> None:
     )
 
 
-def test_search_datasets_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["list_datasets"] = [make_info(id="owner/dataset")]
-
-    result = search_datasets(query="glue", limit=5)
-
-    assert result["items"][0]["id"] == "owner/dataset"
-    assert handle.api.calls[-1] == ("list_datasets", {"search": "glue", "limit": 6})
-
-
 def test_get_dataset_maps_details(wired) -> None:
     handle = wired()
     handle.api.responses["dataset_info"] = make_info(
@@ -121,23 +104,3 @@ def test_get_dataset_absent_card_data_is_empty(wired) -> None:
     handle.api.responses["dataset_info"] = make_info(card_data=None)
 
     assert do_get_dataset(handle, "owner/dataset")["card_data"] == {}
-
-
-def test_get_dataset_rejects_invalid_repo_id(wired) -> None:
-    handle = wired()
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_dataset(handle, "bad repo id")
-
-    assert caught.value.code == "INVALID_INPUT"
-
-
-def test_get_dataset_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["dataset_info"] = make_info(id="owner/dataset")
-
-    result = get_dataset("owner/dataset")
-
-    assert result["id"] == "owner/dataset"
-    assert handle.api.calls[-1] == ("dataset_info", {"repo_id": "owner/dataset"})

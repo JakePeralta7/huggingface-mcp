@@ -65,16 +65,10 @@ def test_action_pins_match_the_template() -> None:
         assert pin == EXPECTED_PINS[action], f"{action} pin drifted from template: {ref}"
 
 
-def test_no_workflow_level_permissions() -> None:
+def test_permissions_are_least_privilege() -> None:
     head = RELEASE.split("jobs:", 1)[0]
     assert not re.search(r"^permissions:", head, re.MULTILINE)
-
-
-def test_no_contents_write_anywhere() -> None:
     assert not re.search(r"contents:\s*write", RELEASE)
-
-
-def test_job_permissions_are_least_privilege() -> None:
     assert _job_permissions("test") == {"contents": "read"}
     assert _job_permissions("docker") == {
         "contents": "read",
