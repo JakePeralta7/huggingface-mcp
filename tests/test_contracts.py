@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import importlib
+import inspect
 import re
 from pathlib import Path
 
@@ -373,6 +374,7 @@ def test_every_tool_delegates_to_its_do_helper(
     handle = make_handle()
     runtime.set_client(handle)
     calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+    original = getattr(helpers, do_name)
     try:
         monkeypatch.setattr(
             helpers, do_name, lambda *a, **k: calls.append((a, k)) or {"delegated": True}
@@ -383,7 +385,17 @@ def test_every_tool_delegates_to_its_do_helper(
 
     assert result == {"delegated": True}
     assert len(calls) == 1
-    assert calls[0][0][0] is handle  # the wrapper resolves the runtime client
+    forwarded_args, forwarded_kwargs = calls[0]
+    assert forwarded_args[0] is handle  # the wrapper resolves the runtime client
+    # Every tool argument reaches the helper, with its defaults filled in,
+    # without being dropped, reordered or invented (positional vs keyword
+    # call style is normalized away).
+    signature = inspect.signature(original)
+    expected = signature.bind(handle, *args, **kwargs)
+    expected.apply_defaults()
+    forwarded = signature.bind(*forwarded_args, **forwarded_kwargs)
+    forwarded.apply_defaults()
+    assert forwarded.arguments == expected.arguments
 
 
 INVALID_INPUT_CASES = [
