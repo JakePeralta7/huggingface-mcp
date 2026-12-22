@@ -15,8 +15,7 @@ from huggingface_mcp.client import (
     validate_repo_id,
     validate_revision,
 )
-from huggingface_mcp.helpers.models import do_get_model, do_search_models, get_model, search_models
-from huggingface_mcp.runtime import HuggingfaceMcpError
+from huggingface_mcp.helpers.models import do_get_model, do_search_models
 from tests.fakes import FakeHfApi, make_handle, make_info
 
 
@@ -192,15 +191,6 @@ def test_search_models_forwards_filters(wired) -> None:
     assert handle.api.calls[-1] == ("list_models", {"limit": 21})
 
 
-def test_search_models_drops_unsupported_direction(wired) -> None:
-    handle = wired()
-    handle.api.responses["list_models"] = []
-
-    do_search_models(handle, direction="asc")
-
-    assert "direction" not in handle.api.calls[-1][1]
-
-
 class DirectionAwareApi(FakeHfApi):
     """A fake whose list method does accept the SDK's optional direction."""
 
@@ -208,11 +198,20 @@ class DirectionAwareApi(FakeHfApi):
         return super().list_models(direction=direction, **kwargs)
 
 
-def test_search_models_maps_direction_when_supported() -> None:
-    api = DirectionAwareApi(responses={"list_models": []})
-    do_search_models(make_handle(api=api), direction="desc")
+@pytest.mark.parametrize(
+    ("api_factory", "direction", "expected"),
+    [(FakeHfApi, "asc", None), (DirectionAwareApi, "desc", -1)],
+)
+def test_search_models_maps_direction_only_when_supported(
+    api_factory: type[FakeHfApi], direction: str, expected: int | None
+) -> None:
+    api = api_factory(responses={"list_models": []})
+    do_search_models(make_handle(api=api), direction=direction)
 
-    assert api.calls[-1][1]["direction"] == -1
+    if expected is None:
+        assert "direction" not in api.calls[-1][1]
+    else:
+        assert api.calls[-1][1]["direction"] == expected
 
 
 def test_search_models_caps_tags(wired) -> None:
@@ -222,17 +221,6 @@ def test_search_models_caps_tags(wired) -> None:
     result = do_search_models(handle)
 
     assert len(result["items"][0]["tags"]) == 100
-
-
-def test_search_models_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["list_models"] = [make_info()]
-
-    result = search_models(query="gpt2", limit=5)
-
-    assert result["items"][0]["id"] == "owner/repo"
-    assert handle.api.calls[-1] == ("list_models", {"search": "gpt2", "limit": 6})
 
 
 # ---------------------------------------------------------------------------
@@ -295,32 +283,3 @@ def test_get_model_uses_configured_endpoint(wired) -> None:
     handle.api.responses["model_info"] = make_info()
 
     assert do_get_model(handle, "owner/repo")["url"] == "https://hub.example.com/owner/repo"
-
-
-def test_get_model_rejects_invalid_repo_id(wired) -> None:
-    handle = wired()
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_model(handle, "bad repo id")
-
-    assert caught.value.code == "INVALID_INPUT"
-
-
-def test_get_model_rejects_invalid_revision(wired) -> None:
-    handle = wired()
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_model(handle, "owner/repo", "../main")
-
-    assert caught.value.code == "INVALID_INPUT"
-
-
-def test_get_model_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["model_info"] = make_info(card_data={"license": "mit"})
-
-    result = get_model("owner/repo")
-
-    assert result["card_data"] == {"license": "mit"}
-    assert handle.api.calls[-1] == ("model_info", {"repo_id": "owner/repo"})

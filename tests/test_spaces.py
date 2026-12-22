@@ -6,8 +6,7 @@ from typing import Any
 import pytest
 
 from huggingface_mcp import runtime
-from huggingface_mcp.helpers.spaces import do_get_space, do_search_spaces, get_space, search_spaces
-from huggingface_mcp.runtime import HuggingfaceMcpError
+from huggingface_mcp.helpers.spaces import do_get_space, do_search_spaces
 from tests.fakes import make_handle, make_info
 
 
@@ -68,17 +67,6 @@ def test_search_spaces_forwards_filters(wired) -> None:
     )
 
 
-def test_search_spaces_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["list_spaces"] = [make_info(id="owner/space")]
-
-    result = search_spaces(query="image", limit=5)
-
-    assert result["items"][0]["id"] == "owner/space"
-    assert handle.api.calls[-1] == ("list_spaces", {"search": "image", "limit": 6})
-
-
 def test_get_space_maps_runtime(wired) -> None:
     handle = wired()
     handle.api.responses["space_info"] = make_info(
@@ -118,23 +106,3 @@ def test_get_space_forwards_revision(wired) -> None:
         "space_info",
         {"repo_id": "owner/space", "revision": "refs/pr/2"},
     )
-
-
-def test_get_space_rejects_invalid_repo_id(wired) -> None:
-    handle = wired()
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_space(handle, "bad repo id")
-
-    assert caught.value.code == "INVALID_INPUT"
-
-
-def test_get_space_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    handle.api.responses["space_info"] = make_info(id="owner/space")
-
-    result = get_space("owner/space")
-
-    assert result["id"] == "owner/space"
-    assert handle.api.calls[-1] == ("space_info", {"repo_id": "owner/space"})

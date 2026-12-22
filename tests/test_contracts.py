@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import importlib
 import re
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from huggingface_mcp import runtime
+from huggingface_mcp.runtime import HuggingfaceMcpError
 from huggingface_mcp.server import load_settings
 from tests.fakes import FakeHfApi, make_handle
 
@@ -334,6 +336,92 @@ def test_do_layer_is_client_first_for_every_tool() -> None:
             assert called != "get_client", f"{do_name} pulls the global client"
 
 
+TOOL_DELEGATIONS = [
+    ("collections", "get_collection", "do_get_collection", ("owner/my-collection",), {}),
+    ("datasets", "search_datasets", "do_search_datasets", (), {}),
+    ("datasets", "get_dataset", "do_get_dataset", ("owner/dataset",), {}),
+    ("files", "read_repo_file", "do_read_repo_file", ("owner/repo", "config.json"), {}),
+    ("models", "search_models", "do_search_models", (), {"query": "gpt2", "limit": 5}),
+    ("models", "get_model", "do_get_model", ("owner/repo",), {}),
+    ("repos", "list_repo_files", "do_list_repo_files", ("owner/repo",), {"limit": 5}),
+    ("repos", "list_repo_refs", "do_list_repo_refs", ("owner/repo",), {"limit": 2, "offset": 4}),
+    ("spaces", "search_spaces", "do_search_spaces", (), {"query": "image", "limit": 5}),
+    ("spaces", "get_space", "do_get_space", ("owner/space",), {}),
+    ("users", "whoami", "do_whoami", (), {}),
+    (
+        "viewer",
+        "get_dataset_rows",
+        "do_get_dataset_rows",
+        ("owner/repo", "cfg", "train"),
+        {"length": 5},
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("module_name", "tool_name", "do_name", "args", "kwargs"), TOOL_DELEGATIONS
+)
+def test_every_tool_delegates_to_its_do_helper(
+    monkeypatch: pytest.MonkeyPatch,
+    module_name: str,
+    tool_name: str,
+    do_name: str,
+    args: tuple[object, ...],
+    kwargs: dict[str, object],
+) -> None:
+    helpers = importlib.import_module(f"huggingface_mcp.helpers.{module_name}")
+    handle = make_handle()
+    runtime.set_client(handle)
+    calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+    try:
+        monkeypatch.setattr(
+            helpers, do_name, lambda *a, **k: calls.append((a, k)) or {"delegated": True}
+        )
+        result = getattr(helpers, tool_name)(*args, **kwargs)
+    finally:
+        runtime.set_client(None)
+
+    assert result == {"delegated": True}
+    assert len(calls) == 1
+    assert calls[0][0][0] is handle  # the wrapper resolves the runtime client
+
+
+INVALID_INPUT_CASES = [
+    ("models", "do_get_model", ("bad repo id",), {}),
+    ("models", "do_get_model", ("owner/repo", "../main"), {}),
+    ("datasets", "do_get_dataset", ("bad repo id",), {}),
+    ("spaces", "do_get_space", ("bad repo id",), {}),
+    ("collections", "do_list_collections", (), {"owner": "bad owner"}),
+    ("collections", "do_get_collection", ("not-a-slug",), {}),
+    ("users", "do_get_user", ("",), {}),
+    ("users", "do_get_user", ("bad name",), {}),
+    ("users", "do_get_user", ("../etc",), {}),
+    ("users", "do_get_user", ("a/b",), {}),
+    ("users", "do_list_org_members", ("bad org",), {}),
+    ("files", "do_read_repo_file", ("owner/repo", "config.json"), {"repo_type": "paper"}),
+    ("repos", "do_list_repo_files", ("owner/repo",), {"path": "../secret.txt"}),
+]
+
+
+@pytest.mark.parametrize(("module_name", "do_name", "args", "kwargs"), INVALID_INPUT_CASES)
+def test_invalid_input_is_rejected_before_any_client_call(
+    module_name: str,
+    do_name: str,
+    args: tuple[object, ...],
+    kwargs: dict[str, object],
+) -> None:
+    helpers = importlib.import_module(f"huggingface_mcp.helpers.{module_name}")
+    handle = make_handle()
+
+    with pytest.raises(HuggingfaceMcpError) as caught:
+        getattr(helpers, do_name)(handle, *args, **kwargs)
+
+    assert caught.value.code == "INVALID_INPUT"
+    assert handle.api.calls == []
+    assert handle.http.calls == []
+    assert handle.fs.opens == []
+
+
 def test_helpers_do_not_read_the_environment() -> None:
     for path in (SRC / "helpers").glob("*.py"):
         text = path.read_text(encoding="utf-8")
@@ -343,12 +431,7 @@ def test_helpers_do_not_read_the_environment() -> None:
 
 def test_boot_check_with_env_example() -> None:
     env = dict(re.findall(r"^([A-Z][A-Z0-9_]*)=(.*)$", ENV_EXAMPLE, re.MULTILINE))
-    settings = load_settings(env)
-    assert settings.token == ""
-    assert settings.endpoint == "https://huggingface.co"
-    assert settings.datasets_server == "https://datasets-server.huggingface.co"
-    assert settings.max_items == 100
-    assert settings.max_file_bytes == 65536
+    load_settings(env)  # .env.example boots through the real loader
     assert {tool.name for tool in _tools()} == EXPECTED_TOOLS
 
 

@@ -6,13 +6,7 @@ import pytest
 
 from huggingface_mcp import runtime
 from huggingface_mcp.client import validate_account
-from huggingface_mcp.helpers.users import (
-    do_get_user,
-    do_list_org_members,
-    do_whoami,
-    whoami,
-)
-from huggingface_mcp.runtime import HuggingfaceMcpError
+from huggingface_mcp.helpers.users import do_get_user, do_list_org_members, do_whoami
 from tests.fakes import make_handle, make_user
 
 
@@ -105,12 +99,6 @@ def test_whoami_with_token_strips_auth(wired) -> None:
     assert handle.api.calls[-1] == ("whoami", {"cache": True})
 
 
-def test_whoami_tool_delegates(wired) -> None:
-    handle = wired()
-    runtime.set_client(handle)
-    assert whoami()["authenticated"] is False
-
-
 # ---------------------------------------------------------------------------
 # get_user
 # ---------------------------------------------------------------------------
@@ -136,16 +124,6 @@ def test_get_user_maps_overview(wired) -> None:
     assert handle.api.calls[-1] == ("get_user_overview", {"username": "owner"})
 
 
-@pytest.mark.parametrize("username", ["", "bad name", "../etc", "a/b"])
-def test_get_user_rejects_invalid_username(wired, username: str) -> None:
-    handle = wired()
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_get_user(handle, username)
-
-    assert caught.value.code == "INVALID_INPUT"
-
-
 # ---------------------------------------------------------------------------
 # list_org_members
 # ---------------------------------------------------------------------------
@@ -167,12 +145,3 @@ def test_list_org_members_maps_and_paginates(wired) -> None:
         "list_organization_members",
         {"organization": "example-org"},
     )
-
-
-def test_list_org_members_rejects_invalid_organization(wired) -> None:
-    handle = wired()
-
-    with pytest.raises(HuggingfaceMcpError) as caught:
-        do_list_org_members(handle, "bad org")
-
-    assert caught.value.code == "INVALID_INPUT"

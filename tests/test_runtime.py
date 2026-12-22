@@ -21,14 +21,6 @@ class FakeHttpError(Exception):
         self.response = FakeResponse(status_code)
 
 
-class GatedRepoError(Exception):
-    """Local stand-in for the Hub SDK's gated-repository error."""
-
-    def __init__(self) -> None:
-        super().__init__("You need to accept the license to access this repository")
-        self.response = FakeResponse(403)
-
-
 def raised_code(exc: BaseException) -> str:
     """Run ``exc`` through the decorator and return the mapped code."""
 
@@ -60,11 +52,6 @@ def test_value_error_maps_to_invalid_input() -> None:
     assert "bad repo_id" in str(caught.value)
 
 
-def test_gated_repo_error_maps_to_gated() -> None:
-    # The class name wins over the 403 the response would otherwise map to.
-    assert raised_code(GatedRepoError()) == "GATED"
-
-
 @pytest.mark.parametrize(
     ("status", "code"),
     [
@@ -82,23 +69,26 @@ def test_http_status_mapping(status: int, code: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("class_name", "code"),
+    ("class_name", "code", "status"),
     [
-        ("GatedRepoError", "GATED"),
-        ("RepositoryNotFoundError", "NOT_FOUND"),
-        ("FileNotFoundError", "NOT_FOUND"),
-        ("EntryNotFoundError", "NOT_FOUND"),
-        ("RevisionNotFoundError", "NOT_FOUND"),
-        ("RemoteEntryNotFoundError", "NOT_FOUND"),
-        ("DisabledRepoError", "FORBIDDEN"),
-        ("LocalTokenNotFoundError", "UNAUTHORIZED"),
-        ("OfflineModeIsEnabled", "HUB_ERROR"),
-        ("EgressLimitError", "RATE_LIMITED"),
+        # The class name wins over the 403 the response would otherwise map to.
+        ("GatedRepoError", "GATED", 403),
+        ("RepositoryNotFoundError", "NOT_FOUND", None),
+        ("FileNotFoundError", "NOT_FOUND", None),
+        ("EntryNotFoundError", "NOT_FOUND", None),
+        ("RevisionNotFoundError", "NOT_FOUND", None),
+        ("RemoteEntryNotFoundError", "NOT_FOUND", None),
+        ("DisabledRepoError", "FORBIDDEN", None),
+        ("LocalTokenNotFoundError", "UNAUTHORIZED", None),
+        ("OfflineModeIsEnabled", "HUB_ERROR", None),
+        ("EgressLimitError", "RATE_LIMITED", None),
     ],
 )
-def test_exception_class_mapping(class_name: str, code: str) -> None:
-    exc_type = type(class_name, (Exception,), {})
-    assert raised_code(exc_type()) == code
+def test_exception_class_mapping(class_name: str, code: str, status: int | None) -> None:
+    exc = type(class_name, (Exception,), {})()
+    if status is not None:
+        exc.response = FakeResponse(status)
+    assert raised_code(exc) == code
 
 
 def test_status_code_attribute_is_also_used() -> None:
