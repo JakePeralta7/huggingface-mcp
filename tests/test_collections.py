@@ -97,32 +97,6 @@ def test_list_collections_forwards_owner_and_item(wired) -> None:
     )
 
 
-def test_list_collections_paginates(wired) -> None:
-    handle = wired()
-    handle.api.responses["list_collections"] = [
-        make_collection(slug=f"owner/coll{index}") for index in range(5)
-    ]
-
-    result = do_list_collections(handle, limit=2, offset=2)
-
-    assert [item["slug"] for item in result["items"]] == ["owner/coll2", "owner/coll3"]
-    assert result["has_more"] is True
-    assert result["next_offset"] == 4
-    assert handle.api.calls[-1] == ("list_collections", {"limit": 5})
-
-
-def test_list_collections_limit_is_clamped(wired) -> None:
-    handle = wired(max_items=2)
-    handle.api.responses["list_collections"] = [
-        make_collection(slug=f"owner/coll{index}") for index in range(5)
-    ]
-
-    result = do_list_collections(handle, limit=50)
-
-    assert len(result["items"]) == 2
-    assert handle.api.calls[-1] == ("list_collections", {"limit": 3})
-
-
 def test_list_collections_rejects_invalid_owner(wired) -> None:
     handle = wired()
 

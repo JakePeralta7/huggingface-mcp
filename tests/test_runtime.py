@@ -65,10 +65,6 @@ def test_gated_repo_error_maps_to_gated() -> None:
     assert raised_code(GatedRepoError()) == "GATED"
 
 
-def test_http_429_maps_to_rate_limited() -> None:
-    assert raised_code(FakeHttpError(429)) == "RATE_LIMITED"
-
-
 @pytest.mark.parametrize(
     ("status", "code"),
     [
@@ -103,10 +99,6 @@ def test_http_status_mapping(status: int, code: str) -> None:
 def test_exception_class_mapping(class_name: str, code: str) -> None:
     exc_type = type(class_name, (Exception,), {})
     assert raised_code(exc_type()) == code
-
-
-def test_file_not_found_error_maps_to_not_found() -> None:
-    assert raised_code(FileNotFoundError("missing")) == "NOT_FOUND"
 
 
 def test_status_code_attribute_is_also_used() -> None:

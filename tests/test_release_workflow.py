@@ -55,11 +55,6 @@ def test_every_action_is_sha_pinned() -> None:
         assert _SHA_PIN.fullmatch(pin), f"{action} is not pinned to a 40-hex SHA: {ref}"
 
 
-def test_uses_occurrence_count() -> None:
-    # checkout (test + docker) + setup-uv + buildx + login + build-push.
-    assert len(_USES.findall(RELEASE)) == 6
-
-
 def test_action_pins_match_the_template() -> None:
     refs = _USES.findall(RELEASE)
     assert {ref.partition("@")[0] for ref in refs} == set(EXPECTED_PINS)

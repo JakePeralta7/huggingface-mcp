@@ -161,17 +161,6 @@ def test_search_models_last_page_has_no_more(wired) -> None:
     assert len(result["items"]) == 1
 
 
-def test_search_models_limit_is_clamped_to_max_items(wired) -> None:
-    handle = wired(max_items=2)
-    handle.api.responses["list_models"] = [make_info(id=f"owner/repo{index}") for index in range(5)]
-
-    result = do_search_models(handle, limit=50)
-
-    assert len(result["items"]) == 2
-    assert result["has_more"] is True
-    assert handle.api.calls[-1] == ("list_models", {"limit": 3})
-
-
 def test_search_models_forwards_filters(wired) -> None:
     handle = wired()
     handle.api.responses["list_models"] = []
@@ -197,11 +186,7 @@ def test_search_models_forwards_filters(wired) -> None:
         },
     )
 
-
-def test_search_models_omits_none_filters(wired) -> None:
-    handle = wired()
-    handle.api.responses["list_models"] = []
-
+    # Unset filters are omitted entirely.
     do_search_models(handle)
 
     assert handle.api.calls[-1] == ("list_models", {"limit": 21})

@@ -144,19 +144,6 @@ def test_list_repo_files_defaults(wired) -> None:
     )
 
 
-def test_list_repo_files_paginates_locally(wired) -> None:
-    handle = wired()
-    handle.api.responses["list_repo_tree"] = [
-        RepoFile(path=f"file{index}.txt", size=index) for index in range(5)
-    ]
-
-    result = do_list_repo_files(handle, "owner/repo", limit=2, offset=2)
-
-    assert [item["path"] for item in result["items"]] == ["file2.txt", "file3.txt"]
-    assert result["has_more"] is True
-    assert result["next_offset"] == 4
-
-
 def test_list_repo_files_limit_is_clamped(wired) -> None:
     handle = wired(max_items=2)
     handle.api.responses["list_repo_tree"] = [

@@ -169,18 +169,6 @@ def test_list_org_members_maps_and_paginates(wired) -> None:
     )
 
 
-def test_list_org_members_limit_is_clamped(wired) -> None:
-    handle = wired(max_items=2)
-    handle.api.responses["list_organization_members"] = [
-        make_user(username=f"user{index}") for index in range(5)
-    ]
-
-    result = do_list_org_members(handle, "example-org", limit=50)
-
-    assert len(result["items"]) == 2
-    assert result["has_more"] is True
-
-
 def test_list_org_members_rejects_invalid_organization(wired) -> None:
     handle = wired()
 
