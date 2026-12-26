@@ -765,9 +765,6 @@ def _viewer_get(handle: ClientHandle, path: str, params: dict[str, Any]) -> Any:
     return response.json()
 
 
-viewer_get = _viewer_get
-
-
 def _split_entry(entry: Any) -> SplitEntry:
     raw = {"config": _field(entry, "config"), "split": _field(entry, "split")}
     return cast(SplitEntry, json_safe(raw))
