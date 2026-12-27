@@ -110,6 +110,7 @@ without importing the driver:
 - `EgressLimitError` -> `RATE_LIMITED`
 - HTTP 400/401/403/404/429 ->
   `INVALID_INPUT`/`UNAUTHORIZED`/`FORBIDDEN`/`NOT_FOUND`/`RATE_LIMITED`
+- `ValueError` -> `INVALID_INPUT`
 - everything else (including 5xx and `OfflineModeIsEnabled`) -> `HUB_ERROR`
 - a missing client -> `CONFIG_ERROR`
 
@@ -207,8 +208,8 @@ For reference, the structural contract suite asserts:
 - only `client.py` imports `huggingface_hub`;
 - helpers do not read the environment;
 - every `do_*` helper takes the injected client first (never calls
-  `get_client()`), tool wrappers delegate to the matching `do_*` with defaults
-  intact;
+  `get_client()`); sampled tool wrappers in `TOOL_DELEGATIONS` delegate to the
+  matching `do_*` with defaults intact;
 - invalid input is rejected with `INVALID_INPUT` before any client call, and an
   invalid `repo_id` surfaces a coded `ToolError`.
 
