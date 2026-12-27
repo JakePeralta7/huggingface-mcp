@@ -20,7 +20,7 @@ from huggingface_mcp.helpers.models import get_model, search_models
 from huggingface_mcp.helpers.repos import list_repo_files
 from huggingface_mcp.helpers.users import whoami
 from huggingface_mcp.helpers.viewer import get_dataset_rows, list_dataset_splits
-from huggingface_mcp.server import load_settings
+from huggingface_mcp.settings import load_settings
 
 pytestmark = [
     pytest.mark.integration,

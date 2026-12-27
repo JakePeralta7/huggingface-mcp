@@ -14,7 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from huggingface_mcp import runtime
 from huggingface_mcp.runtime import HuggingfaceMcpError
-from huggingface_mcp.server import load_settings
+from huggingface_mcp.settings import load_settings
 from tests.fakes import FakeHfApi, make_handle
 
 ROOT = Path(__file__).resolve().parents[1]

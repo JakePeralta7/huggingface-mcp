@@ -32,10 +32,12 @@ This repo follows the conventions of `clickhouse-mcp` with the Hub mapping:
 `repo_id` plays the role of `database`, and typed Hub operations replace the
 single `execute_sql` tool.
 
-- `src/huggingface_mcp/server.py`: `load_settings(env)` -> frozen `Settings` ->
+- `src/huggingface_mcp/settings.py`: `load_settings(env)` -> frozen `Settings`.
+  Settings are read from the environment exactly once, here; helper modules
+  never touch `os.environ`.
+- `src/huggingface_mcp/server.py`: thin entrypoint wiring `load_settings()` ->
   `create_client` -> stderr logging -> `runtime.mcp.run(transport="stdio")`.
-  Settings are read from the environment exactly once, here. Importing this
-  module registers every tool (it imports the helper modules).
+  Importing this module registers every tool (it imports the helper modules).
 - `src/huggingface_mcp/runtime.py`: the single `MCPServer`, injected client
   handle, `ContextVar` correlation ID, `HuggingfaceMcpError`, and the
   `hf_errors` decorator. Helpers import this module; it imports no helpers and
@@ -217,7 +219,7 @@ single `execute_sql` tool.
 5. Add a helper test with the fakes in `tests/test_<domain>.py`, and update the
    expected tool list/output-schema assertions in `tests/test_contracts.py`.
 6. Add one README tool-table row with the exact function name and args. If the
-   tool reads a new environment variable, add it in `server.py:load_settings`,
+   tool reads a new environment variable, add it in `settings.py:load_settings`,
    `.env.example` and the README configuration table in the same commit.
 7. Run `uv run pytest tests/test_contracts.py -q`, then `check:commit`.
 

@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from huggingface_mcp.server import load_settings
+from huggingface_mcp.settings import load_settings
 
 
 def test_defaults() -> None:

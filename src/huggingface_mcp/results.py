@@ -29,8 +29,8 @@ class DetailMeta(TypedDict):
     request_id: str
 
 
-class ModelSummary(TypedDict):
-    """Curated summary of a Hub model."""
+class RepoSummaryBase(TypedDict):
+    """Fields shared by every Hub repository summary."""
 
     id: str
     author: str | None
@@ -42,6 +42,11 @@ class ModelSummary(TypedDict):
     private: bool | None
     gated: str | bool | None
     tags: list[str]
+
+
+class ModelSummary(RepoSummaryBase):
+    """Curated summary of a Hub model."""
+
     pipeline_tag: str | None
     library_name: str | None
     url: str
@@ -66,19 +71,9 @@ class ModelDetailsResult(ModelDetails):
     request_id: str
 
 
-class DatasetSummary(TypedDict):
+class DatasetSummary(RepoSummaryBase):
     """Curated summary of a Hub dataset."""
 
-    id: str
-    author: str | None
-    sha: str | None
-    created_at: str | None
-    last_modified: str | None
-    downloads: int | None
-    likes: int | None
-    private: bool | None
-    gated: str | bool | None
-    tags: list[str]
     url: str
 
 
@@ -101,19 +96,9 @@ class DatasetDetailsResult(DatasetDetails):
     request_id: str
 
 
-class SpaceSummary(TypedDict):
+class SpaceSummary(RepoSummaryBase):
     """Curated summary of a Hub Space."""
 
-    id: str
-    author: str | None
-    sha: str | None
-    created_at: str | None
-    last_modified: str | None
-    downloads: int | None
-    likes: int | None
-    private: bool | None
-    gated: str | bool | None
-    tags: list[str]
     sdk: str | None
     url: str
 

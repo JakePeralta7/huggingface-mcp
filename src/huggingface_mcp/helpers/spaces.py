@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from huggingface_mcp import client as hf_client
+from typing import cast
+
 from huggingface_mcp import runtime
 from huggingface_mcp.client import ClientHandle
+from huggingface_mcp.helpers._repo_tools import repo_details, search_repos
 from huggingface_mcp.results import SpaceDetailsResult, SpaceSearchResult
 from huggingface_mcp.schema import (
     AuthorFilter,
@@ -31,25 +33,10 @@ def do_search_spaces(
     offset: int = 0,
 ) -> SpaceSearchResult:
     """Return one page of curated Space summaries."""
-    limit, offset = hf_client.validate_page(limit, offset, client.settings.max_items)
-    infos = hf_client.search_spaces(
-        client,
-        search=query,
-        author=author,
-        filter=filter,
-        sort=sort,
-        direction=direction,
-        limit=limit,
-        offset=offset,
+    return cast(
+        SpaceSearchResult,
+        search_repos(client, "space", query, author, filter, sort, direction, limit, offset),
     )
-    items, has_more = hf_client.page(infos, limit, offset)
-    return {
-        "items": [hf_client.space_summary(info, client.settings) for info in items],
-        "returned_count": len(items),
-        "has_more": has_more,
-        "next_offset": offset + len(items) if has_more else None,
-        "request_id": runtime.get_correlation_id() or "",
-    }
 
 
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)
@@ -73,15 +60,7 @@ def do_get_space(
     client: ClientHandle, repo_id: str, revision: str | None = None
 ) -> SpaceDetailsResult:
     """Return curated details for one Space."""
-    info = hf_client.get_space_info(
-        client,
-        hf_client.validate_repo_id(repo_id),
-        hf_client.validate_revision(revision),
-    )
-    return SpaceDetailsResult(
-        **hf_client.space_details(info, client.settings),
-        request_id=runtime.get_correlation_id() or "",
-    )
+    return cast(SpaceDetailsResult, repo_details(client, "space", repo_id, revision))
 
 
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)

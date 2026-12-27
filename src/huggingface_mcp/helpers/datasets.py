@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from huggingface_mcp import client as hf_client
+from typing import cast
+
 from huggingface_mcp import runtime
 from huggingface_mcp.client import ClientHandle
+from huggingface_mcp.helpers._repo_tools import repo_details, search_repos
 from huggingface_mcp.results import DatasetDetailsResult, DatasetSearchResult
 from huggingface_mcp.schema import (
     AuthorFilter,
@@ -31,25 +33,10 @@ def do_search_datasets(
     offset: int = 0,
 ) -> DatasetSearchResult:
     """Return one page of curated dataset summaries."""
-    limit, offset = hf_client.validate_page(limit, offset, client.settings.max_items)
-    infos = hf_client.search_datasets(
-        client,
-        search=query,
-        author=author,
-        filter=filter,
-        sort=sort,
-        direction=direction,
-        limit=limit,
-        offset=offset,
+    return cast(
+        DatasetSearchResult,
+        search_repos(client, "dataset", query, author, filter, sort, direction, limit, offset),
     )
-    items, has_more = hf_client.page(infos, limit, offset)
-    return {
-        "items": [hf_client.dataset_summary(info, client.settings) for info in items],
-        "returned_count": len(items),
-        "has_more": has_more,
-        "next_offset": offset + len(items) if has_more else None,
-        "request_id": runtime.get_correlation_id() or "",
-    }
 
 
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)
@@ -73,15 +60,7 @@ def do_get_dataset(
     client: ClientHandle, repo_id: str, revision: str | None = None
 ) -> DatasetDetailsResult:
     """Return curated details for one dataset."""
-    info = hf_client.get_dataset_info(
-        client,
-        hf_client.validate_repo_id(repo_id),
-        hf_client.validate_revision(revision),
-    )
-    return DatasetDetailsResult(
-        **hf_client.dataset_details(info, client.settings),
-        request_id=runtime.get_correlation_id() or "",
-    )
+    return cast(DatasetDetailsResult, repo_details(client, "dataset", repo_id, revision))
 
 
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from huggingface_mcp.client import ClientHandle
-from huggingface_mcp.server import Settings
+from huggingface_mcp.settings import Settings
 
 
 def make_settings(**overrides: Any) -> Settings:

@@ -28,16 +28,10 @@ from huggingface_mcp.results import (
     CollectionItemEntry,
     CollectionSummary,
     CommitEntry,
-    DatasetDetails,
     DatasetRow,
-    DatasetSummary,
-    ModelDetails,
-    ModelSummary,
     RefEntry,
     RepoFileEntry,
     RowsDetails,
-    SpaceDetails,
-    SpaceSummary,
     SplitEntry,
     SplitsDetails,
     StatisticsDetails,
@@ -46,7 +40,7 @@ from huggingface_mcp.results import (
 )
 
 if TYPE_CHECKING:
-    from huggingface_mcp.server import Settings
+    from huggingface_mcp.settings import Settings
 
 
 @dataclass(frozen=True)
@@ -280,26 +274,21 @@ def _summary_fields(info: Any, settings: Settings, kind: str) -> dict[str, Any]:
     }
 
 
-def model_summary(info: Any, settings: Settings) -> ModelSummary:
-    """Map a ``ModelInfo`` to the published summary shape."""
-    summary = _summary_fields(info, settings, "model") | {
-        "pipeline_tag": getattr(info, "pipeline_tag", None),
-        "library_name": getattr(info, "library_name", None),
-    }
-    return cast(ModelSummary, json_safe(summary))
+def _summary_extras(info: Any, kind: str) -> dict[str, Any]:
+    if kind == "model":
+        return {
+            "pipeline_tag": getattr(info, "pipeline_tag", None),
+            "library_name": getattr(info, "library_name", None),
+        }
+    if kind == "space":
+        return {"sdk": getattr(info, "sdk", None)}
+    return {}
 
 
-def dataset_summary(info: Any, settings: Settings) -> DatasetSummary:
-    """Map a ``DatasetInfo`` to the published summary shape."""
-    return cast(DatasetSummary, json_safe(_summary_fields(info, settings, "dataset")))
-
-
-def space_summary(info: Any, settings: Settings) -> SpaceSummary:
-    """Map a ``SpaceInfo`` to the published summary shape."""
-    summary = _summary_fields(info, settings, "space") | {
-        "sdk": getattr(info, "sdk", None),
-    }
-    return cast(SpaceSummary, json_safe(summary))
+def repo_summary(kind: str, info: Any, settings: Settings) -> dict[str, Any]:
+    """Map a Hub repository info object to its published summary shape."""
+    summary = _summary_fields(info, settings, kind) | _summary_extras(info, kind)
+    return json_safe(summary)
 
 
 def _card_data(info: Any) -> dict[str, Any]:
@@ -316,34 +305,19 @@ def _files_count(info: Any) -> int | None:
     return len(siblings) if siblings is not None else None
 
 
-def model_details(info: Any, settings: Settings) -> ModelDetails:
-    """Map a ``ModelInfo`` to the published detail shape."""
-    details = model_summary(info, settings) | {
+def repo_details(kind: str, info: Any, settings: Settings) -> dict[str, Any]:
+    """Map a Hub repository info object to its published detail shape."""
+    details = repo_summary(kind, info, settings) | {
         "card_data": _card_data(info),
         "files_count": _files_count(info),
     }
-    return cast(ModelDetails, json_safe(details))
-
-
-def dataset_details(info: Any, settings: Settings) -> DatasetDetails:
-    """Map a ``DatasetInfo`` to the published detail shape."""
-    details = dataset_summary(info, settings) | {
-        "card_data": _card_data(info),
-        "files_count": _files_count(info),
-    }
-    return cast(DatasetDetails, json_safe(details))
-
-
-def space_details(info: Any, settings: Settings) -> SpaceDetails:
-    """Map a ``SpaceInfo`` to the published detail shape, including runtime."""
-    runtime = getattr(info, "runtime", None)
-    details = space_summary(info, settings) | {
-        "card_data": _card_data(info),
-        "files_count": _files_count(info),
-        "stage": getattr(runtime, "stage", None) if runtime is not None else None,
-        "hardware": (getattr(runtime, "hardware", None) if runtime is not None else None),
-    }
-    return cast(SpaceDetails, json_safe(details))
+    if kind == "space":
+        runtime = getattr(info, "runtime", None)
+        details |= {
+            "stage": getattr(runtime, "stage", None) if runtime is not None else None,
+            "hardware": (getattr(runtime, "hardware", None) if runtime is not None else None),
+        }
+    return json_safe(details)
 
 
 # ---------------------------------------------------------------------------
@@ -368,8 +342,16 @@ def _list(
     return method(limit=limit, **kwargs)
 
 
-def search_models(
+_REPO_KIND_METHODS: dict[str, tuple[str, str]] = {
+    "model": ("list_models", "model_info"),
+    "dataset": ("list_datasets", "dataset_info"),
+    "space": ("list_spaces", "space_info"),
+}
+
+
+def search_repos(
     handle: ClientHandle,
+    kind: str,
     *,
     search: str | None = None,
     author: str | None = None,
@@ -379,58 +361,10 @@ def search_models(
     limit: int = 20,
     offset: int = 0,
 ) -> Any:
-    """List models matching the non-None filters, fetching one extra item."""
+    """List repositories of ``kind`` matching non-None filters, fetching one extra item."""
     return _list(
         handle,
-        "list_models",
-        search=search,
-        author=author,
-        filter=filter,
-        sort=sort,
-        direction=direction,
-        limit=offset + limit + 1,
-    )
-
-
-def search_datasets(
-    handle: ClientHandle,
-    *,
-    search: str | None = None,
-    author: str | None = None,
-    filter: list[str] | None = None,
-    sort: str | None = None,
-    direction: str | None = None,
-    limit: int = 20,
-    offset: int = 0,
-) -> Any:
-    """List datasets matching the non-None filters, fetching one extra item."""
-    return _list(
-        handle,
-        "list_datasets",
-        search=search,
-        author=author,
-        filter=filter,
-        sort=sort,
-        direction=direction,
-        limit=offset + limit + 1,
-    )
-
-
-def search_spaces(
-    handle: ClientHandle,
-    *,
-    search: str | None = None,
-    author: str | None = None,
-    filter: list[str] | None = None,
-    sort: str | None = None,
-    direction: str | None = None,
-    limit: int = 20,
-    offset: int = 0,
-) -> Any:
-    """List Spaces matching the non-None filters, fetching one extra item."""
-    return _list(
-        handle,
-        "list_spaces",
+        _REPO_KIND_METHODS[kind][0],
         search=search,
         author=author,
         filter=filter,
@@ -444,19 +378,12 @@ def _revision_kwargs(revision: str | None) -> dict[str, str]:
     return {} if revision is None else {"revision": revision}
 
 
-def get_model_info(handle: ClientHandle, repo_id: str, revision: str | None = None) -> Any:
-    """Fetch raw model info for ``repo_id`` at ``revision``."""
-    return handle.api.model_info(repo_id, **_revision_kwargs(revision))
-
-
-def get_dataset_info(handle: ClientHandle, repo_id: str, revision: str | None = None) -> Any:
-    """Fetch raw dataset info for ``repo_id`` at ``revision``."""
-    return handle.api.dataset_info(repo_id, **_revision_kwargs(revision))
-
-
-def get_space_info(handle: ClientHandle, repo_id: str, revision: str | None = None) -> Any:
-    """Fetch raw Space info for ``repo_id`` at ``revision``."""
-    return handle.api.space_info(repo_id, **_revision_kwargs(revision))
+def get_repo_info(
+    handle: ClientHandle, kind: str, repo_id: str, revision: str | None = None
+) -> Any:
+    """Fetch raw info for one repository of ``kind`` at ``revision``."""
+    method = getattr(handle.api, _REPO_KIND_METHODS[kind][1])
+    return method(repo_id, **_revision_kwargs(revision))
 
 
 def canonical_repo_id(handle: ClientHandle, repo_id: str, repo_type: str = "model") -> str:
@@ -467,14 +394,9 @@ def canonical_repo_id(handle: ClientHandle, repo_id: str, repo_type: str = "mode
     """
     if "/" in repo_id:
         return repo_id
-    if repo_type == "dataset":
-        info = get_dataset_info(handle, repo_id)
-    elif repo_type == "space":
-        info = get_space_info(handle, repo_id)
-    elif repo_type == "model":
-        info = get_model_info(handle, repo_id)
-    else:
+    if repo_type not in _REPO_KIND_METHODS:
         return repo_id
+    info = get_repo_info(handle, repo_type, repo_id)
     canonical = _field(info, "id")
     if isinstance(canonical, str) and canonical:
         return canonical
